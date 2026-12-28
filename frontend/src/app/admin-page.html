@@ -1,0 +1,107 @@
+<section class="space-y-6">
+  <div>
+    <p class="eyebrow">WORKSPACE ADMINISTRATION</p>
+    <h1>Settings & audit</h1>
+    <p class="muted">Manage members, review activity, and monitor AI usage.</p>
+  </div>
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="success" role="status">{{ notice() }}</p>
+  }
+  <section class="panel p-5">
+    <h2>Workspace</h2>
+    <form class="flex flex-wrap gap-2" (ngSubmit)="saveWorkspace()">
+      <input
+        name="workspaceName"
+        [(ngModel)]="name"
+        maxlength="160"
+        required
+        aria-label="Workspace name"
+      /><button mat-flat-button>Save name</button>
+    </form>
+  </section>
+  <section class="panel p-5">
+    <h2>Team members</h2>
+    <form class="grid gap-2 md:grid-cols-4" (ngSubmit)="addMember()">
+      <input
+        name="memberName"
+        [(ngModel)]="memberName"
+        required
+        placeholder="Full name"
+        aria-label="Member name"
+      /><input
+        name="memberEmail"
+        [(ngModel)]="memberEmail"
+        required
+        type="email"
+        placeholder="Email"
+        aria-label="Member email"
+      /><input
+        name="memberPassword"
+        [(ngModel)]="memberPassword"
+        required
+        minlength="12"
+        type="password"
+        placeholder="Initial password"
+        aria-label="Initial password"
+      /><select name="memberRole" [(ngModel)]="memberRole" aria-label="Member role">
+        <option value="member">Member</option>
+        <option value="manager">Manager</option>
+        <option value="admin">Admin</option></select
+      ><button mat-flat-button>Add member</button>
+    </form>
+    <div class="mt-5 space-y-2">
+      @for (member of members(); track member.id) {
+        <div class="flex flex-wrap items-center gap-3 border-t border-slate-200 py-3">
+          <div class="min-w-56 flex-1">
+            <strong>{{ member.name }}</strong>
+            <p class="muted mb-0">{{ member.email }}</p>
+          </div>
+          <select [(ngModel)]="member.role" [name]="'role-' + member.id" aria-label="Role">
+            <option value="member">Member</option>
+            <option value="manager">Manager</option>
+            <option value="admin">Admin</option></select
+          ><label class="flex items-center gap-2"
+            ><input
+              class="w-auto"
+              type="checkbox"
+              [(ngModel)]="member.isActive"
+              [name]="'active-' + member.id"
+            />
+            Active</label
+          ><button mat-stroked-button (click)="updateMember(member)">Save</button>
+        </div>
+      }
+    </div>
+  </section>
+  <div class="grid gap-5 lg:grid-cols-2">
+    <section class="panel p-5">
+      <h2>Audit log</h2>
+      @for (item of audits(); track item.id) {
+        <p class="border-t border-slate-200 py-2 text-sm">
+          {{ item.createdAt }} · {{ item.action }}
+          @if (item.recordId) {
+            · {{ item.recordId }}
+          }
+        </p>
+      }
+      @if (!audits().length) {
+        <p class="muted">No audit events yet.</p>
+      }
+    </section>
+    <section class="panel p-5">
+      <h2>AI usage</h2>
+      @for (item of usage(); track item.id) {
+        <p class="border-t border-slate-200 py-2 text-sm">
+          {{ item.createdAt }} · {{ item.provider }} / {{ item.model }} · {{ item.inputTokens }} in,
+          {{ item.outputTokens }} out
+        </p>
+      }
+      @if (!usage().length) {
+        <p class="muted">No AI usage yet.</p>
+      }
+    </section>
+  </div>
+</section>

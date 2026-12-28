@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: opscopilot-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_URLS
+        value: http://0.0.0.0:10000
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: Scheduling__Mode
+        value: external
+      - key: Documents__Extractor
+        value: native
+      - key: Ai__Provider
+        value: cloudflare
+      - key: Web__Origin
+        value: https://opscopilot.pipertechnologies.solutions
+      - key: ConnectionStrings__Database
+        sync: false
+      - key: Jwt__SigningKey
+        sync: false
+      - key: Scheduler__Key
+        sync: false
+      - key: Proxy__Key
+        sync: false
+      - key: Ai__Cloudflare__AccountId
+        sync: false
+      - key: Ai__Cloudflare__ApiToken
+        sync: false
+      - key: Documents__QdrantUrl
+        sync: false
+      - key: Documents__QdrantApiKey
+        sync: false
+      - key: Cache__Redis
+        sync: false

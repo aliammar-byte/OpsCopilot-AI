@@ -1,0 +1,50 @@
+<section class="space-y-6">
+  <div>
+    <p class="eyebrow">ACTUAL WORKSPACE DATA</p>
+    <h1>Reports & analytics</h1>
+    <p class="muted">Counts and amounts are calculated from stored records.</p>
+  </div>
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  <div class="flex flex-wrap gap-2">
+    <button mat-flat-button (click)="export('pdf')" [disabled]="busy()">Download PDF</button
+    ><button mat-stroked-button (click)="export('xlsx')" [disabled]="busy()">Download Excel</button
+    ><button mat-stroked-button (click)="generate()" [disabled]="busy()">
+      Generate AI summary
+    </button>
+  </div>
+  @if (busy()) {
+    <p role="status">Working…</p>
+  }
+  @if (aiSummary()) {
+    <section class="panel p-5">
+      <h2>AI summary</h2>
+      <p class="whitespace-pre-wrap">{{ aiSummary() }}</p>
+    </section>
+  }
+  <section class="panel p-5">
+    <h2>Record breakdown</h2>
+    @if (summary(); as data) {
+      @if (!data.counts.length) {
+        <p class="muted">No records yet.</p>
+      }
+      @for (item of data.counts; track item.kind + item.status) {
+        <div class="border-t border-slate-200 py-3">
+          <div class="flex justify-between">
+            <strong>{{ item.kind }} · {{ item.status }}</strong
+            ><span>{{ item.count }} records · amount {{ item.totalAmount }}</span>
+          </div>
+          <div class="mt-2 h-2 rounded-full bg-slate-100">
+            <div
+              class="h-2 rounded-full bg-emerald-600"
+              [style.width.%]="(item.count / maxCount()) * 100"
+            ></div>
+          </div>
+        </div>
+      }
+    } @else {
+      <p role="status">Loading report…</p>
+    }
+  </section>
+</section>

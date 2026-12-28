@@ -1,0 +1,490 @@
+<div class="app" [class.dark]="dark()">
+  @if (!token()) {
+    <main class="auth-shell">
+      <section class="hero">
+        <div class="mark">OC</div>
+        <p class="eyebrow">OPERATIONS, IN ONE PLACE</p>
+        <h1>Keep work moving.</h1>
+        <p>
+          Manage the records and approvals behind your daily operations from one clear workspace.
+        </p>
+        <div class="hero-grid">
+          <span>01 &nbsp;Organize</span><span>02 &nbsp;Track</span><span>03 &nbsp;Approve</span>
+        </div>
+      </section>
+      <section class="auth-card">
+        <p class="eyebrow">WELCOME TO OPSCOPILOT</p>
+        <h2>{{ mode === 'login' ? 'Sign in' : 'Create a workspace' }}</h2>
+        <p class="muted">
+          {{
+            mode === 'login' ? 'Enter your account details.' : 'Set up your team in a few seconds.'
+          }}
+        </p>
+        <form (ngSubmit)="authenticate()">
+          @if (mode === 'register') {
+            <label
+              >Workspace name<input
+                name="workspace"
+                [(ngModel)]="workspaceName"
+                required
+                minlength="2" /></label
+            ><label
+              >Your name<input name="name" [(ngModel)]="fullName" required minlength="2"
+            /></label>
+          }
+          <label
+            >Email address<input name="email" type="email" [(ngModel)]="email" required /></label
+          ><label
+            >Password<input
+              name="password"
+              type="password"
+              [(ngModel)]="password"
+              required
+              [attr.minlength]="mode === 'register' ? 12 : null"
+          /></label>
+          @if (error()) {
+            <p class="error" role="alert">{{ error() }}</p>
+          }
+          @if (notice()) {
+            <p class="success" role="status">{{ notice() }}</p>
+          }
+          <button class="primary" type="submit" [disabled]="loading()">
+            {{ loading() ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create workspace' }}
+          </button>
+        </form>
+        <button
+          class="text-button"
+          (click)="mode = mode === 'login' ? 'register' : 'login'; error.set('')"
+        >
+          {{
+            mode === 'login' ? 'New here? Create a workspace' : 'Already have an account? Sign in'
+          }}
+        </button>
+        <button class="text-button" type="button" (click)="startDemo()" [disabled]="loading()">
+          Explore a one-hour sample workspace
+        </button>
+      </section>
+    </main>
+  } @else {
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="mark small">OC</span><span>OpsCopilot <b>AI</b></span>
+          <button
+            class="mobile-toggle"
+            (click)="mobileMenu.set(!mobileMenu())"
+            [attr.aria-expanded]="mobileMenu()"
+            aria-label="Toggle navigation"
+          >
+            ☰
+          </button>
+        </div>
+        <div class="workspace-label">WORKSPACE</div>
+        <nav aria-label="Main navigation" [class.mobile-open]="mobileMenu()">
+          <button [class.active]="selected() === 'dashboard'" (click)="select('dashboard')">
+            ◫ <span>Overview</span>
+          </button>
+          <p class="nav-heading">OPERATIONS</p>
+          @for (kind of kinds; track kind) {
+            <button [class.active]="selected() === kind" (click)="select(kind)">
+              <span class="nav-dot"></span><span>{{ kind[0].toUpperCase() + kind.slice(1) }}</span>
+            </button>
+          }
+          <p class="nav-heading">INTELLIGENCE</p>
+          @for (page of pages; track page.id) {
+            @if (page.id !== 'admin' || role() === 'admin') {
+              @if (
+                (page.id !== 'workflows' && page.id !== 'approvals' && page.id !== 'reports') ||
+                role() === 'admin' ||
+                role() === 'manager'
+              ) {
+                <button [class.active]="selected() === page.id" (click)="select(page.id)">
+                  <span class="nav-dot"></span><span>{{ page.label }}</span>
+                </button>
+              }
+            }
+          }
+        </nav>
+        <div class="sidebar-foot">
+          <span class="avatar">{{ name().charAt(0).toUpperCase() }}</span><span>{{ name() }}</span
+          ><button class="logout" (click)="logout()" aria-label="Sign out">↗</button>
+        </div>
+      </aside>
+      <main class="content">
+        <header class="topbar">
+          <span
+            >Workspace /
+            <strong>{{
+              selected() === 'dashboard'
+                ? 'Overview'
+                : selected()[0].toUpperCase() + selected().slice(1)
+            }}</strong></span
+          ><button
+            class="theme"
+            (click)="dark.set(!dark())"
+            [attr.aria-label]="dark() ? 'Use light theme' : 'Use dark theme'"
+          >
+            {{ dark() ? '☀' : '☾' }}
+          </button>
+          <button class="mobile-logout" (click)="logout()">Sign out</button>
+        </header>
+        <div class="page">
+          @if (isDemo()) {
+            <p class="demo-banner" role="status">
+              Fictional sample data · Private session expires after one hour. Only personal tasks
+              can be added.
+            </p>
+          }
+          @if (selected() === 'dashboard') {
+            <div class="page-head">
+              <div>
+                <p class="eyebrow">WORKSPACE OVERVIEW</p>
+                <h1>Good to see you, {{ name().split(' ')[0] }}.</h1>
+                <p class="muted">A live view of your operations.</p>
+              </div>
+            </div>
+            @if (dashboard(); as data) {
+              <div class="stat-grid">
+                <article class="stat">
+                  <span>Employees</span><strong>{{ data.employees }}</strong
+                  ><small>People on record</small>
+                </article>
+                <article class="stat">
+                  <span>Pending approvals</span><strong>{{ data.pendingApprovals }}</strong
+                  ><small>Awaiting a decision</small>
+                </article>
+                <article class="stat">
+                  <span>Open tasks</span><strong>{{ data.openTasks }}</strong
+                  ><small>Work in progress</small>
+                </article>
+                <article class="stat">
+                  <span>Low stock products</span><strong>{{ data.lowStock }}</strong
+                  ><small>At or below each reorder level</small>
+                </article>
+              </div>
+              <section class="panel intro">
+                <span class="circle">✦</span>
+                <div>
+                  <h3>Start with your records</h3>
+                  <p>
+                    Use the navigation to add people, track work, and review requests. Figures here
+                    update from your workspace data.
+                  </p>
+                </div>
+              </section>
+            }
+          } @else if (selected() === 'copilot') {
+            <app-ai-studio />
+          } @else if (selected() === 'knowledge') {
+            <app-document-center />
+          } @else if (selected() === 'workflows') {
+            <app-workflow-center />
+          } @else if (selected() === 'approvals') {
+            <app-approvals-page />
+          } @else if (selected() === 'reports') {
+            <app-reports-page />
+          } @else if (selected() === 'analytics') {
+            <app-analytics-page />
+          } @else if (selected() === 'notifications') {
+            <app-notifications-page />
+          } @else if (selected() === 'admin') {
+            <app-admin-page />
+          } @else {
+            <div class="page-head">
+              <div>
+                <p class="eyebrow">OPERATIONS / {{ selected().toUpperCase() }}</p>
+                <h1>{{ selected()[0].toUpperCase() + selected().slice(1) }}</h1>
+                <p class="muted">Manage {{ selected() }} records for your workspace.</p>
+              </div>
+            </div>
+            @if (canCreateKind()) {
+              <section class="panel create-panel">
+                <h2>{{ editingId ? 'Edit' : 'Add' }} {{ selected() }}</h2>
+                <form class="record-form" (ngSubmit)="create()">
+                  <label
+                    >Title<input
+                      name="title"
+                      [(ngModel)]="title"
+                      required
+                      maxlength="200"
+                      placeholder="Enter a title" /></label
+                  ><label
+                    >Description<input
+                      name="description"
+                      [(ngModel)]="description"
+                      maxlength="4000"
+                      placeholder="Optional details"
+                  /></label>
+                  @if (selected() === 'expense' || selected() === 'purchase') {
+                    <label
+                      >Amount<input name="amount" type="number" min="0" [(ngModel)]="amount"
+                    /></label>
+                  }
+                  @if (selected() === 'product') {
+                    <label
+                      >Quantity<input
+                        name="quantity"
+                        type="number"
+                        min="0"
+                        [(ngModel)]="quantity"
+                        [readonly]="!!editingId"
+                    /></label>
+                    @if (editingId) {
+                      <p class="muted">Use an inventory movement to change stock quantity.</p>
+                    }
+                    <label
+                      >Reorder level<input
+                        name="reorderLevel"
+                        type="number"
+                        min="0"
+                        [(ngModel)]="reorderLevel"
+                    /></label>
+                  }
+                  @if (
+                    selected() === 'department' ||
+                    selected() === 'supplier' ||
+                    selected() === 'product'
+                  ) {
+                    <label>Code<input name="code" [(ngModel)]="code" maxlength="64" /></label>
+                  }
+                  @if (selected() === 'employee' || selected() === 'supplier') {
+                    <label
+                      >Contact email<input
+                        name="contactEmail"
+                        type="email"
+                        [(ngModel)]="contactEmail"
+                        maxlength="254"
+                    /></label>
+                  }
+                  @if (selected() === 'leave') {
+                    <label
+                      >Start date<input name="startOn" type="date" [(ngModel)]="startOn" required
+                    /></label>
+                    <label
+                      >End date<input name="endOn" type="date" [(ngModel)]="endOn" required
+                    /></label>
+                  }
+                  @if (selected() === 'task') {
+                    <label>Due date<input name="dueOn" type="date" [(ngModel)]="dueOn" /></label>
+                    @if (editingId) {
+                      <label
+                        >Status<select name="editStatus" [(ngModel)]="editingStatus">
+                          <option value="open">Open</option>
+                          <option value="in_progress">In progress</option>
+                          <option value="done">Done</option>
+                        </select></label
+                      >
+                    }
+                  }
+                  @if (selected() === 'expense') {
+                    <label
+                      >Expense date<input name="occurredOn" type="date" [(ngModel)]="occurredOn"
+                    /></label>
+                  }
+                  @if (selected() === 'department') {
+                    <label
+                      >Cost center<input name="costCenter" [(ngModel)]="costCenter" maxlength="64"
+                    /></label>
+                  }
+                  @if (selected() === 'employee') {
+                    <label
+                      >Job title<input name="jobTitle" [(ngModel)]="jobTitle" maxlength="120"
+                    /></label>
+                  }
+                  @if (selected() === 'leave') {
+                    <label
+                      >Reason<input name="reason" [(ngModel)]="reason" maxlength="1000"
+                    /></label>
+                  }
+                  @if (selected() === 'product') {
+                    <label>Unit<input name="unit" [(ngModel)]="unit" maxlength="32" /></label>
+                  }
+                  @if (selected() === 'supplier') {
+                    <label
+                      >Phone<input name="phone" type="tel" [(ngModel)]="phone" maxlength="32"
+                    /></label>
+                  }
+                  @if (selected() === 'purchase') {
+                    <label
+                      >Needed by<input name="neededOn" type="date" [(ngModel)]="neededOn"
+                    /></label>
+                  }
+                  @if (selected() === 'expense') {
+                    <label
+                      >Category<input name="category" [(ngModel)]="category" maxlength="80"
+                    /></label>
+                  }
+                  @if (selected() === 'task') {
+                    <label
+                      >Priority<select name="priority" [(ngModel)]="priority">
+                        <option value="">Unspecified</option>
+                        <option value="low">Low</option>
+                        <option value="normal">Normal</option>
+                        <option value="high">High</option>
+                      </select></label
+                    >
+                  }
+                  @if (relatedKind(); as relation) {
+                    <label>
+                      {{ relation[0].toUpperCase() + relation.slice(1) }}
+                      <select name="relatedRecord" [(ngModel)]="relatedRecordId">
+                        <option value="">No {{ relation }} selected</option>
+                        @for (option of relatedOptions(); track option.id) {
+                          <option [value]="option.id">{{ option.title }}</option>
+                        }
+                      </select>
+                    </label>
+                  }
+                  <button class="primary" type="submit" [disabled]="loading()">
+                    {{ editingId ? 'Save changes' : 'Add record' }}
+                  </button>
+                  @if (editingId) {
+                    <button type="button" (click)="cancelEdit()">Cancel edit</button>
+                  }
+                </form>
+              </section>
+            }
+            <section class="panel list-panel">
+              <div class="list-head">
+                <h2>Records</h2>
+                <div class="search">
+                  <input
+                    aria-label="Search records"
+                    placeholder="Search records"
+                    [(ngModel)]="search"
+                    (keyup.enter)="recordPage = 1; select(selected())"
+                  /><select
+                    aria-label="Filter by status"
+                    [(ngModel)]="statusFilter"
+                    (change)="recordPage = 1; select(selected())"
+                  >
+                    <option value="">All statuses</option>
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                    <option value="open">Open</option>
+                    <option value="in_progress">In progress</option>
+                    <option value="done">Done</option></select
+                  ><button (click)="recordPage = 1; select(selected())">Search</button>
+                </div>
+              </div>
+              @if (records().length === 0 && !loading()) {
+                <div class="empty">
+                  <span>◫</span>
+                  <h3>No records found</h3>
+                  <p>Create one above or try a different search.</p>
+                </div>
+              } @else {
+                <div class="record-list">
+                  @for (record of records(); track record.id) {
+                    <article class="record">
+                      <div>
+                        <h3>{{ record.title }}</h3>
+                        <p>{{ record.description || 'No description' }}</p>
+                        @if (record.code) {
+                          <p>Code: {{ record.code }}</p>
+                        }
+                        @if (record.contactEmail) {
+                          <p>Email: {{ record.contactEmail }}</p>
+                        }
+                        @if (record.costCenter) {
+                          <p>Cost center: {{ record.costCenter }}</p>
+                        }
+                        @if (record.jobTitle) {
+                          <p>Job title: {{ record.jobTitle }}</p>
+                        }
+                        @if (record.reason) {
+                          <p>Reason: {{ record.reason }}</p>
+                        }
+                        @if (record.unit) {
+                          <p>Unit: {{ record.unit }}</p>
+                        }
+                        @if (record.phone) {
+                          <p>Phone: {{ record.phone }}</p>
+                        }
+                        @if (record.neededOn) {
+                          <p>Needed by {{ record.neededOn }}</p>
+                        }
+                        @if (record.category) {
+                          <p>Category: {{ record.category }}</p>
+                        }
+                        @if (record.priority) {
+                          <p>Priority: {{ record.priority }}</p>
+                        }
+                        @if (record.startOn) {
+                          <p>From {{ record.startOn }} to {{ record.endOn }}</p>
+                        }
+                        @if (record.dueOn) {
+                          <p>Due {{ record.dueOn }}</p>
+                        }
+                        @if (record.occurredOn) {
+                          <p>On {{ record.occurredOn }}</p>
+                        }
+                        @if (
+                          record.relatedRecordId && relatedTitle(record.relatedRecordId);
+                          as linked
+                        ) {
+                          <p>{{ relatedKind() }}: {{ linked }}</p>
+                        }
+                      </div>
+                      <div class="record-meta">
+                        @if (record.amount !== null) {
+                          <span>{{ record.amount }}</span>
+                        }
+                        @if (record.quantity !== null) {
+                          <span>{{ record.quantity }} units</span>
+                        }
+                        @if (record.reorderLevel !== null) {
+                          <span>Reorder at {{ record.reorderLevel }}</span>
+                        }
+                        <span class="badge" [class.pending]="record.status === 'pending'">{{
+                          record.status
+                        }}</span>
+                        @if (canEditRecord(record)) {
+                          <button type="button" (click)="edit(record)">Edit</button>
+                        }
+                        @if (
+                          record.status === 'pending' &&
+                          (role() === 'admin' || role() === 'manager')
+                        ) {
+                          <button (click)="decide(record.id, 'approved')">Approve</button
+                          ><button (click)="decide(record.id, 'rejected')">Reject</button>
+                        }
+                      </div>
+                    </article>
+                  }
+                </div>
+                <div class="pagination" aria-label="Record pages">
+                  <button
+                    type="button"
+                    (click)="changeRecordPage(recordPage - 1)"
+                    [disabled]="recordPage === 1 || loading()"
+                  >
+                    Previous
+                  </button>
+                  <span>Page {{ recordPage }} · {{ recordTotal() }} records</span>
+                  <button
+                    type="button"
+                    (click)="changeRecordPage(recordPage + 1)"
+                    [disabled]="recordPage * 20 >= recordTotal() || loading()"
+                  >
+                    Next
+                  </button>
+                </div>
+              }
+            </section>
+          }
+          @if (loading()) {
+            <p role="status">Loading…</p>
+          }
+          @if (notice()) {
+            <p class="success" role="status">{{ notice() }}</p>
+          }
+          @if (error()) {
+            <p class="error" role="alert">{{ error() }}</p>
+          }
+        </div>
+      </main>
+    </div>
+  }
+</div>

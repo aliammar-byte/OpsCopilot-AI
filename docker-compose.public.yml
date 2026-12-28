@@ -1,0 +1,16 @@
+services:
+  sqlserver:
+    environment:
+      MSSQL_PID: Express
+  api:
+    environment:
+      Web__Origin: https://opscopilot.pipertechnologies.solutions
+  web:
+    profiles: ["public"]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8088:8080"
+    depends_on:
+      - api

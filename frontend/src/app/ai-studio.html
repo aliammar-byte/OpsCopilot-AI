@@ -1,0 +1,103 @@
+<section class="space-y-6">
+  <div>
+    <p class="eyebrow">ASK AND ACT</p>
+    <h1>AI Copilot</h1>
+    <p class="muted">
+      Answers use authorized workspace records. Proposed actions require your explicit execution.
+    </p>
+  </div>
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="success" role="status">{{ notice() }}</p>
+  }
+  <div class="grid gap-5 lg:grid-cols-[230px_1fr]">
+    <aside class="panel p-4">
+      <button mat-stroked-button (click)="newConversation()">New conversation</button>
+      <h2 class="mt-6">History</h2>
+      @for (item of conversations(); track item.id) {
+        <button
+          class="block w-full rounded-lg px-2 py-2 text-left hover:bg-emerald-50"
+          (click)="open(item.id)"
+        >
+          {{ item.title }}
+        </button>
+      }
+      @if (!conversations().length) {
+        <p class="muted">No conversations yet.</p>
+      }
+    </aside>
+    <div class="panel p-5">
+      <div class="min-h-64 space-y-3" aria-live="polite">
+        @for (message of messages(); track message.id) {
+          <article
+            class="rounded-xl p-3"
+            [class.bg-emerald-50]="message.role === 'assistant'"
+            [class.bg-slate-100]="message.role === 'user'"
+          >
+            <strong>{{ message.role === 'assistant' ? 'Copilot' : 'You' }}</strong>
+            <p class="mt-1 whitespace-pre-wrap">{{ message.content }}</p>
+          </article>
+        }
+        @if (!messages().length) {
+          <p class="muted">Ask about inventory, expenses, requests, or tasks in this workspace.</p>
+        }
+        @if (busy()) {
+          <p role="status">Working…</p>
+        }
+      </div>
+      <form class="mt-4 flex gap-2" (ngSubmit)="ask()">
+        <input
+          name="prompt"
+          [(ngModel)]="prompt"
+          maxlength="2000"
+          placeholder="Ask about your workspace"
+          aria-label="Ask Copilot"
+          required
+        /><button mat-flat-button type="submit" [disabled]="busy()">Send</button>
+      </form>
+    </div>
+  </div>
+  <section class="panel p-5">
+    <h2>Prepare an action</h2>
+    <p class="muted">
+      Supported: prepare a purchase request or create a task. Purchases stay pending until approved.
+    </p>
+    <form class="flex gap-2" (ngSubmit)="plan()">
+      <input
+        name="instruction"
+        [(ngModel)]="actionInstruction"
+        maxlength="2000"
+        placeholder="Prepare a purchase request for five chairs"
+        aria-label="Action instruction"
+        required
+      /><button mat-flat-button type="submit" [disabled]="busy()">Generate</button>
+    </form>
+    <div class="mt-4 space-y-3">
+      @for (proposal of proposals(); track proposal.id) {
+        <article class="rounded-xl border border-slate-200 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <strong>{{ proposal.title }}</strong>
+              <p class="muted">
+                {{ proposal.action }} · {{ proposal.status }}
+                @if (proposal.quantity !== null) {
+                  · {{ proposal.quantity }} units
+                }
+                @if (proposal.amount !== null) {
+                  · {{ proposal.amount }}
+                }
+              </p>
+            </div>
+            @if (proposal.status === 'proposed') {
+              <button mat-stroked-button (click)="execute(proposal.id)" [disabled]="busy()">
+                Review and execute
+              </button>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  </section>
+</section>

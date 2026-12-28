@@ -1,0 +1,99 @@
+<section class="space-y-6">
+  <div>
+    <p class="eyebrow">OPERATIONAL INTELLIGENCE</p>
+    <h1>Alerts & predictions</h1>
+    <p class="muted">
+      Rules and ML predictions are shown separately. Predictions require enough stored history.
+    </p>
+  </div>
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="success" role="status">{{ notice() }}</p>
+  }
+  <div class="grid gap-5 lg:grid-cols-2">
+    <section class="panel p-5">
+      <h2>Rule based alerts</h2>
+      @if (alerts(); as data) {
+        <h3>Low stock</h3>
+        @for (item of data.lowStock; track item.id) {
+          <p>{{ item.title }} · {{ item.quantity }} units</p>
+        }
+        @if (!data.lowStock.length) {
+          <p class="muted">No low stock products.</p>
+        }
+        <h3>Overdue approvals</h3>
+        @for (item of data.overdueApprovals; track item.id) {
+          <p>{{ item.title }}</p>
+        }
+        @if (!data.overdueApprovals.length) {
+          <p class="muted">No approvals older than 48 hours.</p>
+        }
+      }
+    </section>
+    @if (canMove) {
+      <section class="panel p-5">
+        <h2>Inventory movements</h2>
+        <form class="space-y-3" (ngSubmit)="move()">
+          <label
+            >Product<select name="product" [(ngModel)]="productId" required>
+              @for (item of products(); track item.id) {
+                <option [value]="item.id">{{ item.title }} · {{ item.quantity }} units</option>
+              }
+            </select></label
+          ><label
+            >Change in units<input name="delta" type="number" [(ngModel)]="delta" required /></label
+          ><label
+            >Reason<select name="reason" [(ngModel)]="reason">
+              <option value="consumption">Consumption</option>
+              <option value="restock">Restock</option>
+              <option value="adjustment">Adjustment</option>
+            </select></label
+          ><button mat-flat-button [disabled]="!productId">Save movement</button>
+        </form>
+      </section>
+    }
+  </div>
+  <div class="grid gap-5 lg:grid-cols-2">
+    <section class="panel p-5">
+      <h2>Inventory forecast</h2>
+      <button mat-stroked-button (click)="predict()" [disabled]="!productId">
+        Forecast selected product
+      </button>
+      @if (forecast(); as data) {
+        @if (data.available) {
+          <p class="muted">
+            {{ data.method }} · {{ data.trainingDays }} training days · 7 day horizon
+          </p>
+          <div class="flex items-end gap-2">
+            @for (value of data.predictedDailyConsumption ?? []; track $index) {
+              <div class="flex-1">
+                <div class="bg-emerald-600" [style.height.px]="Math.max(4, value * 5)"></div>
+                <small>Day {{ $index + 1 }}<br />{{ value.toFixed(1) }}</small>
+              </div>
+            }
+          </div>
+        } @else {
+          <p class="muted">{{ data.reason }}</p>
+        }
+      }
+    </section>
+    <section class="panel p-5">
+      <h2>Expense anomalies</h2>
+      @if (anomalies(); as data) {
+        @if (data.available) {
+          <p class="muted">{{ data.method }}. Review flagged expenses before acting.</p>
+          @for (item of data.items ?? []; track item.id) {
+            <p>{{ item.title }} · {{ item.amount }}</p>
+          }
+          @if (!data.items?.length) {
+            <p>No anomalies detected.</p>
+          }
+        } @else {
+          <p class="muted">{{ data.reason }}</p>
+        }
+      }
+    </section>
+  </div>
+</section>

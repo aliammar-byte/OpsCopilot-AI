@@ -1,0 +1,79 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: dotnet restore backend/OpsCopilot.slnx
+      - run: dotnet format whitespace backend/OpsCopilot.slnx --verify-no-changes --no-restore
+      - run: dotnet build backend/OpsCopilot.slnx --no-restore --configuration Release --warnaserror
+      - run: dotnet test backend/OpsCopilot.slnx --no-build --configuration Release
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      - run: npx prettier --check "src/**/*.{ts,html,css}" "functions/**/*.ts"
+        working-directory: frontend
+      - run: npx --yes wrangler@4 pages functions build frontend/functions --outdir .tools/pages-functions --project-directory frontend
+      - run: npx --yes wrangler@4 deploy --dry-run --outdir ../../.tools/scheduler-build
+        working-directory: cloudflare/scheduler
+      - name: Prepare local integration services
+        shell: bash
+        run: |
+          password="Aa1!$(openssl rand -hex 16)"
+          signing_key="$(openssl rand -hex 32)"
+          echo "MSSQL_SA_PASSWORD=$password" >> "$GITHUB_ENV"
+          echo "ConnectionStrings__Database=Server=127.0.0.1,1433;Database=OpsCopilot;User Id=sa;Password=$password;TrustServerCertificate=True" >> "$GITHUB_ENV"
+          echo "Jwt__SigningKey=$signing_key" >> "$GITHUB_ENV"
+          echo "Web__Origin=http://localhost:4200" >> "$GITHUB_ENV"
+          echo "Cache__Redis=localhost:6379" >> "$GITHUB_ENV"
+      - run: docker compose up -d sqlserver qdrant tika redis
+      - run: dotnet tool install dotnet-ef --tool-path .tools --version 10.0.16
+      - name: Apply SQL Server migrations
+        shell: bash
+        run: |
+          for attempt in {1..30}; do
+            if ./.tools/dotnet-ef database update --project backend/src/OpsCopilot.Infrastructure --startup-project backend/src/OpsCopilot.Api --configuration Release; then exit 0; fi
+            sleep 3
+          done
+          exit 1
+      - name: Run SQL Server persistence test
+        shell: bash
+        run: |
+          export OPSCOPILOT_TEST_SQL_CONNECTION="$ConnectionStrings__Database"
+          dotnet test backend/tests/OpsCopilot.IntegrationTests/OpsCopilot.IntegrationTests.csproj --configuration Release --filter Category=SqlServer
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Run browser journeys
+        shell: bash
+        run: |
+          dotnet run --project backend/src/OpsCopilot.Api --configuration Release --no-build --urls http://localhost:5050 > api.log 2>&1 &
+          (cd frontend && npm start > ../frontend.log 2>&1) &
+          for attempt in {1..60}; do
+            if curl --silent --fail http://localhost:5050/health > /dev/null && curl --silent --fail http://localhost:4200/ > /dev/null; then break; fi
+            sleep 2
+          done
+          curl --silent --fail http://localhost:5050/health > /dev/null
+          curl --silent --fail http://localhost:4200/ > /dev/null
+          cd frontend
+          npm run test:e2e
+      - name: Build API container
+        run: docker compose build api
+      - name: Build public web container
+        run: docker compose -f docker-compose.yml -f docker-compose.public.yml --profile app --profile public build web
+      - name: Save browser failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failures
+          path: |
+            frontend/test-results/
+            api.log
+            frontend.log

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OpsCopilot.Api/OpsCopilot.Api.csproj" />
+    <Project Path="src/OpsCopilot.Application/OpsCopilot.Application.csproj" />
+    <Project Path="src/OpsCopilot.Domain/OpsCopilot.Domain.csproj" />
+    <Project Path="src/OpsCopilot.Infrastructure/OpsCopilot.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OpsCopilot.IntegrationTests/OpsCopilot.IntegrationTests.csproj" />
+    <Project Path="tests/OpsCopilot.UnitTests/OpsCopilot.UnitTests.csproj" />
+  </Folder>
+</Solution>

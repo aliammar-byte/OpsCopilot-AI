@@ -1,0 +1,147 @@
+<section class="space-y-6">
+  <div>
+    <p class="eyebrow">AUTOMATE OPERATIONS</p>
+    <h1>Workflows</h1>
+    <p class="muted">
+      Build a validated rule once. The backend runs it without repeating AI inference.
+    </p>
+  </div>
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="success" role="status">{{ notice() }}</p>
+  }
+  <section class="panel p-5">
+    <h2>Generate from an instruction</h2>
+    <form class="flex flex-wrap gap-2" (ngSubmit)="generate()">
+      <input
+        class="min-w-56 flex-1"
+        name="instruction"
+        [(ngModel)]="instruction"
+        maxlength="2000"
+        placeholder="Every Monday at 9 AM, check for stock below 10 units"
+        aria-label="Workflow instruction"
+        required
+      /><button mat-flat-button [disabled]="busy()">Generate draft</button>
+    </form>
+  </section>
+  <section class="panel p-5">
+    <h2>Visual rule builder</h2>
+    <p class="muted">Create a draft, then enable it after review.</p>
+    <form (ngSubmit)="create()">
+      <label
+        >Workflow name<input name="title" [(ngModel)]="title" maxlength="160" required
+      /></label>
+      <div class="grid gap-3 md:grid-cols-3">
+        <label class="rounded-xl border border-slate-200 p-3"
+          >1 · Trigger<select name="trigger" [(ngModel)]="trigger">
+            <option value="schedule">Schedule</option>
+            <option value="event">Record event</option>
+          </select></label
+        >
+        <label class="rounded-xl border border-slate-200 p-3"
+          >2 · Condition<select name="condition" [(ngModel)]="condition">
+            <option value="low_stock">Low stock</option>
+            <option value="overdue_approval">Overdue approval</option>
+          </select></label
+        >
+        <label class="rounded-xl border border-slate-200 p-3"
+          >3 · Action<select name="action" [(ngModel)]="action">
+            <option value="prepare_purchase">Prepare purchase</option>
+            <option value="create_task">Create task</option>
+            <option value="notify">Notify managers</option>
+          </select></label
+        >
+      </div>
+      <div class="mt-4 grid gap-3 md:grid-cols-4">
+        @if (trigger === 'schedule') {
+          <label
+            >Quartz cron<input name="cron" [(ngModel)]="cron" required placeholder="0 0 9 ? * MON"
+          /></label>
+        }
+        <label>Time zone<input name="timeZone" [(ngModel)]="timeZone" required /></label
+        ><label
+          >{{ condition === 'low_stock' ? 'Units below' : 'Hours overdue'
+          }}<input
+            name="threshold"
+            type="number"
+            min="1"
+            max="10000"
+            [(ngModel)]="threshold"
+            required /></label
+        ><label
+          >Daily run limit<input
+            name="maxRuns"
+            type="number"
+            min="1"
+            max="24"
+            [(ngModel)]="maxRunsPerDay"
+            required
+        /></label>
+      </div>
+      <button mat-flat-button [disabled]="busy()">
+        {{ editingId ? 'Save draft' : 'Create draft' }}
+      </button>
+      @if (editingId) {
+        <button type="button" mat-button (click)="editingId = null; title = ''">Cancel edit</button>
+      }
+    </form>
+  </section>
+  <section class="space-y-3">
+    <h2>Saved workflows</h2>
+    @for (item of workflows(); track item.id) {
+      <article class="panel p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3>{{ item.title }}</h3>
+            <p class="muted">
+              {{ item.enabled ? 'Enabled' : 'Draft / disabled' }} · {{ item.trigger }}
+              {{ item.cron || '' }} · max {{ item.maxRunsPerDay }}/day
+            </p>
+          </div>
+          <div class="flex gap-2">
+            @if (!item.enabled) {
+              <button mat-button (click)="edit(item)" [disabled]="busy()">Edit</button>
+            }
+            <button mat-stroked-button (click)="toggle(item)" [disabled]="busy()">
+              {{ item.enabled ? 'Disable' : 'Enable' }}</button><button
+              mat-stroked-button
+              (click)="run(item)"
+              [disabled]="busy()"
+            >
+              Run now</button
+            ><button mat-button (click)="history(item.id)">History</button>
+          </div>
+        </div>
+        <div class="mt-3 flex flex-wrap gap-2 text-sm">
+          <span class="rounded-lg bg-emerald-50 px-3 py-2"
+            >{{ item.trigger }} {{ item.cron || '' }}</span
+          ><span>→</span
+          ><span class="rounded-lg bg-emerald-50 px-3 py-2"
+            >{{ item.condition }} &lt; {{ item.threshold }}</span
+          ><span>→</span><span class="rounded-lg bg-emerald-50 px-3 py-2">{{ item.action }}</span>
+        </div>
+        @if (active() === item.id) {
+          <div class="mt-4 border-t border-slate-200 pt-3">
+            <strong>Execution history</strong>
+            @for (run of executions(); track run.id) {
+              <p class="text-sm">
+                {{ run.startedAt }} · {{ run.status }} · attempt {{ run.attempts }}
+                @if (run.error) {
+                  · {{ run.error }}
+                }
+              </p>
+            }
+            @if (!executions().length) {
+              <p class="muted">No runs yet.</p>
+            }
+          </div>
+        }
+      </article>
+    }
+    @if (!workflows().length) {
+      <div class="panel p-6"><p class="muted">No workflows yet. Create a draft above.</p></div>
+    }
+  </section>
+</section>

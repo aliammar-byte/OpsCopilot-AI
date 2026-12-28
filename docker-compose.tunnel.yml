@@ -1,0 +1,8 @@
+services:
+  tunnel:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_TUNNEL_TOKEN:?Set a dedicated Cloudflare Tunnel token}"]
+    depends_on:
+      - web
+    restart: unless-stopped

@@ -1,0 +1,43 @@
+<section class="space-y-6">
+  <div>
+    <p class="eyebrow">DECISIONS</p>
+    <h1>Approval inbox</h1>
+    <p class="muted">
+      Review pending leave, purchase, and expense requests before they take effect.
+    </p>
+  </div>
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  <section class="panel p-5">
+    @for (item of items(); track item.id) {
+      <article
+        class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 py-4"
+      >
+        <div>
+          <span class="eyebrow">{{ item.kind }}</span>
+          <h3>{{ item.title }}</h3>
+          <p class="muted">
+            {{ item.description || 'No description' }}
+            @if (item.amount !== null) {
+              · Amount {{ item.amount }}
+            }
+            @if (item.quantity !== null) {
+              · {{ item.quantity }} units
+            }
+          </p>
+        </div>
+        <div class="flex gap-2">
+          <button mat-flat-button (click)="decide(item.id, 'approved')" [disabled]="busy()">
+            Approve</button
+          ><button mat-stroked-button (click)="decide(item.id, 'rejected')" [disabled]="busy()">
+            Reject
+          </button>
+        </div>
+      </article>
+    }
+    @if (!items().length) {
+      <p class="muted">No requests await approval.</p>
+    }
+  </section>
+</section>

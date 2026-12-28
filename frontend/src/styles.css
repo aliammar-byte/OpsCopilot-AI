@@ -1,0 +1,186 @@
+/* You can add global styles to this file, and also import other style files */
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  font-family: Inter, Arial, sans-serif;
+}
+@import 'tailwindcss';
+@import '@angular/material/prebuilt-themes/azure-blue.css';
+
+app-ai-studio,
+app-document-center,
+app-workflow-center,
+app-reports-page,
+app-notifications-page,
+app-approvals-page,
+app-admin-page {
+  display: block;
+  color: var(--text);
+}
+app-ai-studio h1,
+app-document-center h1,
+app-workflow-center h1,
+app-reports-page h1,
+app-notifications-page h1,
+app-approvals-page h1,
+app-admin-page h1 {
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  line-height: 1.12;
+  margin: 0.4rem 0 1rem;
+}
+app-ai-studio h2,
+app-document-center h2,
+app-workflow-center h2,
+app-reports-page h2,
+app-notifications-page h2,
+app-approvals-page h2,
+app-admin-page h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+app-ai-studio h3,
+app-document-center h3,
+app-workflow-center h3,
+app-reports-page h3,
+app-notifications-page h3,
+app-approvals-page h3,
+app-admin-page h3 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+app-ai-studio .panel,
+app-document-center .panel,
+app-workflow-center .panel,
+app-reports-page .panel,
+app-notifications-page .panel,
+app-approvals-page .panel,
+app-admin-page .panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+app-ai-studio .muted,
+app-document-center .muted,
+app-workflow-center .muted,
+app-reports-page .muted,
+app-notifications-page .muted,
+app-approvals-page .muted,
+app-admin-page .muted {
+  color: var(--muted);
+}
+app-ai-studio .eyebrow,
+app-document-center .eyebrow,
+app-workflow-center .eyebrow,
+app-reports-page .eyebrow,
+app-notifications-page .eyebrow,
+app-approvals-page .eyebrow,
+app-admin-page .eyebrow {
+  color: #42a766;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+app-ai-studio .error,
+app-document-center .error,
+app-workflow-center .error,
+app-reports-page .error,
+app-notifications-page .error,
+app-approvals-page .error,
+app-admin-page .error {
+  color: #b43636;
+}
+app-ai-studio .success,
+app-document-center .success,
+app-workflow-center .success,
+app-reports-page .success,
+app-notifications-page .success,
+app-approvals-page .success,
+app-admin-page .success {
+  color: #267c4a;
+}
+app-ai-studio input,
+app-document-center input,
+app-workflow-center input,
+app-admin-page input,
+app-workflow-center select,
+app-admin-page select {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 0.72rem 0.85rem;
+  min-height: 42px;
+}
+app-ai-studio input:focus,
+app-document-center input:focus,
+app-workflow-center input:focus,
+app-admin-page input:focus {
+  outline: 2px solid #42a766;
+}
+app-ai-studio button[mat-flat-button],
+app-document-center button[mat-flat-button],
+app-workflow-center button[mat-flat-button],
+app-reports-page button[mat-flat-button],
+app-approvals-page button[mat-flat-button],
+app-admin-page button[mat-flat-button] {
+  background: #267c4a;
+  color: white;
+}
+app-analytics-page {
+  display: block;
+  color: var(--text);
+}
+app-analytics-page h1 {
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  line-height: 1.12;
+  margin: 0.4rem 0 1rem;
+}
+app-analytics-page h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+app-analytics-page h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 0.8rem 0;
+}
+app-analytics-page .panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+app-analytics-page .muted {
+  color: var(--muted);
+}
+app-analytics-page .eyebrow {
+  color: #42a766;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+app-analytics-page .error {
+  color: #b43636;
+}
+app-analytics-page .success {
+  color: #267c4a;
+}
+app-analytics-page input,
+app-analytics-page select {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 0.72rem 0.85rem;
+  min-height: 42px;
+}
+app-analytics-page button[mat-flat-button] {
+  background: #267c4a;
+  color: white;
+}

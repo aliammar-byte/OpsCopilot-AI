@@ -1,0 +1,55 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: ${MSSQL_PID:-Developer}
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD}
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - sql_data:/var/opt/mssql
+  qdrant:
+    image: qdrant/qdrant:v1.20.4
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+  tika:
+    image: apache/tika:3.2.3.0
+    ports:
+      - "127.0.0.1:9998:9998"
+    mem_limit: 1g
+  redis:
+    image: redis:8.4.10-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+  api:
+    profiles: ["app"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Database: "Server=sqlserver,1433;Database=OpsCopilot;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD};TrustServerCertificate=True"
+      Jwt__SigningKey: ${Jwt__SigningKey:?Set Jwt__SigningKey}
+      Web__Origin: ${Web__Origin:-http://localhost:4200}
+      Ai__Provider: ${Ai__Provider:-ollama}
+      Ai__Ollama__BaseUrl: ${Ai__Ollama__ContainerBaseUrl:-http://host.docker.internal:11434}
+      Ai__Ollama__Model: ${Ai__Ollama__Model:-gemma4:26b}
+      Ai__Ollama__EmbeddingModel: ${Ai__Ollama__EmbeddingModel:-nomic-embed-text}
+      Documents__QdrantUrl: http://qdrant:6333
+      Documents__TikaUrl: http://tika:9998
+      Cache__Redis: redis:6379
+    ports:
+      - "127.0.0.1:5050:8080"
+    depends_on:
+      - sqlserver
+      - qdrant
+      - tika
+      - redis
+volumes:
+  sql_data:
+  qdrant_data:

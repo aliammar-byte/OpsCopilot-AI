@@ -1,0 +1,69 @@
+<section class="space-y-6">
+  <div>
+    <p class="eyebrow">KNOWLEDGE BASE</p>
+    <h1>Company documents</h1>
+    <p class="muted">Upload a policy and ask questions grounded in retrieved passages.</p>
+  </div>
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p class="success" role="status">{{ notice() }}</p>
+  }
+  <div class="grid gap-5 lg:grid-cols-2">
+    <section class="panel p-5">
+      <h2>Upload a document</h2>
+      <p class="muted">TXT, PDF or DOCX, up to 2 MB and 24 text chunks.</p>
+      <input
+        type="file"
+        accept=".txt,.pdf,.docx"
+        (change)="choose($event)"
+        aria-label="Select a document"
+      /><button class="mt-3" mat-flat-button (click)="upload()" [disabled]="!file || busy()">
+        Index document
+      </button>
+      <div class="mt-5 space-y-2">
+        @for (item of documents(); track item.id) {
+          <div class="flex items-center justify-between gap-2 border-t border-slate-200 py-2">
+            <span>{{ item.fileName }}</span><button mat-button (click)="download(item)">
+              Download
+            </button>
+          </div>
+        }
+        @if (!documents().length) {
+          <p class="muted">No documents uploaded yet.</p>
+        }
+      </div>
+    </section>
+    <section class="panel p-5">
+      <h2>Ask a document question</h2>
+      <form class="flex gap-2" (ngSubmit)="ask()">
+        <input
+          name="question"
+          [(ngModel)]="question"
+          maxlength="2000"
+          placeholder="What does the travel policy say?"
+          aria-label="Document question"
+          required
+        /><button mat-flat-button [disabled]="busy()">Ask</button>
+      </form>
+      @if (busy()) {
+        <p role="status">Searching…</p>
+      }
+      @if (answer()) {
+        <p class="mt-5 whitespace-pre-wrap">{{ answer() }}</p>
+      }
+      @if (sources().length) {
+        <h3 class="mt-5">Sources</h3>
+        @for (source of sources(); track source.id) {
+          <article class="mt-2 rounded-lg border border-slate-200 p-3">
+            <strong
+              >[{{ source.number }}] {{ source.fileName }} · passage {{ source.ordinal }}</strong
+            >
+            <p class="muted mt-2">{{ source.excerpt }}</p>
+          </article>
+        }
+      }
+    </section>
+  </div>
+</section>

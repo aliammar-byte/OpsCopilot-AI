@@ -1,0 +1,8 @@
+{
+  "name": "opscopilot-scheduler",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-27",
+  "triggers": {
+    "crons": ["0 0 * * *"]
+  }
+}

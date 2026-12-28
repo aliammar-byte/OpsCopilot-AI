@@ -1,0 +1,6 @@
+services:
+  api:
+    environment:
+      Ai__Provider: cloudflare
+      Ai__Cloudflare__AccountId: ${Ai__Cloudflare__AccountId:?Set a dedicated Cloudflare account ID}
+      Ai__Cloudflare__ApiToken: ${Ai__Cloudflare__ApiToken:?Set a dedicated Cloudflare Workers AI token}
