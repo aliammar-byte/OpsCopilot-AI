@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { afterRenderEffect, Component, ElementRef, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { Api, errorMessage } from './api';
@@ -29,10 +29,17 @@ export class AiStudio {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  private readonly messageLog = viewChild<ElementRef<HTMLElement>>('messageLog');
   prompt = '';
   actionInstruction = '';
   constructor(private readonly api: Api) {
     this.refresh();
+    afterRenderEffect(() => {
+      this.messages();
+      this.busy();
+      const log = this.messageLog()?.nativeElement;
+      if (log) log.scrollTop = log.scrollHeight;
+    });
   }
   refresh(): void {
     this.api.get<Conversation[]>('/ai/conversations').subscribe({

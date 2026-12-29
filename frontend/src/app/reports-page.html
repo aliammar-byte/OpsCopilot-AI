@@ -1,13 +1,12 @@
-<section class="space-y-6">
+<section class="space-y-5">
   <div>
-    <p class="eyebrow">ACTUAL WORKSPACE DATA</p>
     <h1>Reports & analytics</h1>
     <p class="muted">Counts and amounts are calculated from stored records.</p>
   </div>
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
   }
-  <div class="flex flex-wrap gap-2">
+  <div class="report-actions">
     <button mat-flat-button (click)="export('pdf')" [disabled]="busy()">Download PDF</button
     ><button mat-stroked-button (click)="export('xlsx')" [disabled]="busy()">Download Excel</button
     ><button mat-stroked-button (click)="generate()" [disabled]="busy()">
@@ -15,7 +14,9 @@
     </button>
   </div>
   @if (busy()) {
-    <p role="status">Working…</p>
+    <p class="loading-note" role="status">
+      <span class="spinner" aria-hidden="true"></span> Working…
+    </p>
   }
   @if (aiSummary()) {
     <section class="panel p-5">
@@ -27,7 +28,7 @@
     <h2>Record breakdown</h2>
     @if (summary(); as data) {
       @if (!data.counts.length) {
-        <p class="muted">No records yet.</p>
+        <div class="module-empty">No records yet.</div>
       }
       @for (item of data.counts; track item.kind + item.status) {
         <div class="border-t border-slate-200 py-3">
@@ -44,7 +45,9 @@
         </div>
       }
     } @else {
-      <p role="status">Loading report…</p>
+      <p class="loading-note" role="status">
+        <span class="spinner" aria-hidden="true"></span> Loading report…
+      </p>
     }
   </section>
 </section>

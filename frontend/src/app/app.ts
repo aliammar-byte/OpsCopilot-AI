@@ -1,5 +1,5 @@
 import { Component, signal } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { AiStudio } from './ai-studio';
@@ -93,7 +93,8 @@ export class App {
   readonly loading = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
-  readonly dark = signal(false);
+  readonly dark = signal(localStorage.getItem('ops-theme') === 'dark');
+  readonly demoStarting = signal(false);
   readonly mobileMenu = signal(false);
   mode: 'login' | 'register' = 'login';
   email = '';
@@ -129,6 +130,18 @@ export class App {
   editingStatus = 'open';
   private readonly base = '';
   private navigation = new Subscription();
+
+  toggleTheme(): void {
+    this.dark.update((value) => !value);
+    localStorage.setItem('ops-theme', this.dark() ? 'dark' : 'light');
+  }
+  pageTitle(): string {
+    const selected = this.selected();
+    return selected === 'dashboard'
+      ? 'Overview'
+      : (this.pages.find((page) => page.id === selected)?.label ??
+          selected.charAt(0).toUpperCase() + selected.slice(1));
+  }
 
   canCreateKind(): boolean {
     if (this.isDemo()) return this.selected() === 'task';
@@ -185,6 +198,10 @@ export class App {
       this.name.set('');
       this.role.set('member');
       this.isDemo.set(false);
+      this.navigation.unsubscribe();
+      this.loading.set(false);
+      this.dashboard.set(null);
+      this.records.set([]);
       this.error.set('Your session expired. Sign in again.');
     });
     if (this.token()) this.select('dashboard');
@@ -203,6 +220,7 @@ export class App {
   authenticate(): void {
     if (this.loading()) return;
     this.error.set('');
+    this.notice.set('');
     this.loading.set(true);
     if (this.mode === 'register') {
       this.http
@@ -249,28 +267,42 @@ export class App {
   startDemo(): void {
     if (this.loading()) return;
     this.error.set('');
+    this.notice.set('');
+    this.demoStarting.set(true);
     this.loading.set(true);
     this.http
-      .post<{ accessToken: string; name: string; role: string }>('/api/demo/start', {})
+      .post<{ accessToken: string; name: string; role: string }>(
+        '/api/demo/start',
+        {},
+        { timeout: 180_000 },
+      )
       .subscribe({
         next: (response) => {
           this.token.set(response.accessToken);
           this.name.set(response.name);
           this.role.set(response.role);
           this.isDemo.set(true);
+          this.demoStarting.set(false);
           sessionStorage.setItem('ops-token', response.accessToken);
           sessionStorage.setItem('ops-name', response.name);
           sessionStorage.setItem('ops-role', response.role);
           this.loading.set(false);
           this.select('dashboard');
         },
-        error: (e) => this.fail(e),
+        error: (e) => {
+          this.demoStarting.set(false);
+          this.fail(e);
+          this.error.set(
+            e instanceof HttpErrorResponse && e.status === 429
+              ? 'The demo start limit has been reached. Please try again later.'
+              : 'Unable to start the sample workspace. The hosted service may still be waking up. Please try again.',
+          );
+        },
       });
   }
   logout(): void {
     this.navigation.unsubscribe();
     this.loading.set(false);
-    this.dashboard.set(null);
     this.relatedOptions.set([]);
     this.http.post('/api/auth/logout', {}, { withCredentials: true }).subscribe();
     sessionStorage.removeItem('ops-token');
@@ -280,6 +312,9 @@ export class App {
     this.name.set('');
     this.isDemo.set(false);
     this.records.set([]);
+    this.dashboard.set(null);
+    this.notice.set('');
+    this.error.set('');
   }
   select(kind: string): void {
     this.navigation.unsubscribe();
@@ -287,6 +322,7 @@ export class App {
     if (this.selected() !== kind) {
       this.records.set([]);
       this.recordTotal.set(0);
+      this.notice.set('');
       this.recordPage = 1;
       this.search = '';
       this.statusFilter = '';
@@ -303,43 +339,50 @@ export class App {
     }
     this.loading.set(true);
     if (kind === 'dashboard') {
-      this.navigation.add(this.http
-        .get<Dashboard>(`${this.base}/api/dashboard`, { headers: this.headers() })
-        .subscribe({
-          next: (data) => {
-            this.dashboard.set(data);
-            this.loading.set(false);
-          },
-          error: (e) => this.fail(e),
-        }));
+      this.navigation.add(
+        this.http
+          .get<Dashboard>(`${this.base}/api/dashboard`, {
+            headers: this.headers(),
+            timeout: 180_000,
+          })
+          .subscribe({
+            next: (data) => {
+              this.dashboard.set(data);
+              this.loading.set(false);
+            },
+            error: (e) => this.fail(e),
+          }),
+      );
       return;
     }
     const relatedKind = this.relatedKind();
     if (relatedKind) {
-      this.navigation.add(this.http
-        .get<Page>(`${this.base}/api/records/${relatedKind}?pageSize=100`, {
-          headers: this.headers(),
-        })
-        .subscribe({
-          next: (data) => this.relatedOptions.set(data.items),
-          error: () => this.error.set(`Unable to load ${relatedKind} choices.`),
-        }));
+      this.navigation.add(
+        this.http
+          .get<Page>(`${this.base}/api/records/${relatedKind}?pageSize=100`, {
+            headers: this.headers(),
+          })
+          .subscribe({
+            next: (data) => this.relatedOptions.set(data.items),
+            error: () => this.error.set(`Unable to load ${relatedKind} choices.`),
+          }),
+      );
     }
-    this.navigation.add(this.http
-      .get<Page>(
-        `${this.base}/api/records/${kind}?search=${encodeURIComponent(this.search)}&status=${encodeURIComponent(this.statusFilter)}&page=${this.recordPage}`,
-        {
-          headers: this.headers(),
-        },
-      )
-      .subscribe({
-        next: (data) => {
-          this.records.set(data.items);
-          this.recordTotal.set(data.total);
-          this.loading.set(false);
-        },
-        error: (e) => this.fail(e),
-      }));
+    this.navigation.add(
+      this.http
+        .get<Page>(
+          `${this.base}/api/records/${kind}?search=${encodeURIComponent(this.search)}&status=${encodeURIComponent(this.statusFilter)}&page=${this.recordPage}`,
+          { headers: this.headers() },
+        )
+        .subscribe({
+          next: (data) => {
+            this.records.set(data.items);
+            this.recordTotal.set(data.total);
+            this.loading.set(false);
+          },
+          error: (e) => this.fail(e),
+        }),
+    );
   }
   create(): void {
     if (!this.title.trim()) return;

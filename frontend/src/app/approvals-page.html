@@ -1,6 +1,5 @@
-<section class="space-y-6">
+<section class="space-y-5">
   <div>
-    <p class="eyebrow">DECISIONS</p>
     <h1>Approval inbox</h1>
     <p class="muted">
       Review pending leave, purchase, and expense requests before they take effect.
@@ -10,12 +9,15 @@
     <p class="error" role="alert">{{ error() }}</p>
   }
   <section class="panel p-5">
+    <h2>
+      Pending requests <span class="count-pill">{{ items().length }}</span>
+    </h2>
     @for (item of items(); track item.id) {
       <article
         class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 py-4"
       >
         <div>
-          <span class="eyebrow">{{ item.kind }}</span>
+          <span class="badge" data-status="pending">{{ item.kind }}</span>
           <h3>{{ item.title }}</h3>
           <p class="muted">
             {{ item.description || 'No description' }}
@@ -30,14 +32,19 @@
         <div class="flex gap-2">
           <button mat-flat-button (click)="decide(item.id, 'approved')" [disabled]="busy()">
             Approve</button
-          ><button mat-stroked-button (click)="decide(item.id, 'rejected')" [disabled]="busy()">
+          ><button
+            class="reject-action"
+            mat-stroked-button
+            (click)="decide(item.id, 'rejected')"
+            [disabled]="busy()"
+          >
             Reject
           </button>
         </div>
       </article>
     }
     @if (!items().length) {
-      <p class="muted">No requests await approval.</p>
+      <div class="module-empty">No requests await approval.</div>
     }
   </section>
 </section>

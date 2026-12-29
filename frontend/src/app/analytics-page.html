@@ -1,6 +1,5 @@
-<section class="space-y-6">
+<section class="space-y-5">
   <div>
-    <p class="eyebrow">OPERATIONAL INTELLIGENCE</p>
     <h1>Alerts & predictions</h1>
     <p class="muted">
       Rules and ML predictions are shown separately. Predictions require enough stored history.
@@ -16,16 +15,24 @@
     <section class="panel p-5">
       <h2>Rule based alerts</h2>
       @if (alerts(); as data) {
-        <h3>Low stock</h3>
+        <h3 class="subheading">Low stock</h3>
         @for (item of data.lowStock; track item.id) {
-          <p>{{ item.title }} · {{ item.quantity }} units</p>
+          <div class="insight-row">
+            <strong>{{ item.title }}</strong><span class="badge" data-status="pending"
+              >{{ item.quantity }} units</span
+            >
+          </div>
         }
         @if (!data.lowStock.length) {
           <p class="muted">No low stock products.</p>
         }
-        <h3>Overdue approvals</h3>
+        <h3 class="subheading">Overdue approvals</h3>
         @for (item of data.overdueApprovals; track item.id) {
-          <p>{{ item.title }}</p>
+          <div class="insight-row">
+            <strong>{{ item.title }}</strong><span class="badge" data-status="pending"
+              >Overdue</span
+            >
+          </div>
         }
         @if (!data.overdueApprovals.length) {
           <p class="muted">No approvals older than 48 hours.</p>
@@ -66,11 +73,16 @@
           <p class="muted">
             {{ data.method }} · {{ data.trainingDays }} training days · 7 day horizon
           </p>
-          <div class="flex items-end gap-2">
+          <div class="forecast-chart" aria-label="Seven-day predicted daily consumption">
             @for (value of data.predictedDailyConsumption ?? []; track $index) {
-              <div class="flex-1">
-                <div class="bg-emerald-600" [style.height.px]="Math.max(4, value * 5)"></div>
-                <small>Day {{ $index + 1 }}<br />{{ value.toFixed(1) }}</small>
+              <div class="forecast-column">
+                <div
+                  class="bar"
+                  [style.height.px]="barHeight(value, data.predictedDailyConsumption ?? [])"
+                  aria-hidden="true"
+                ></div>
+                <small>Day {{ $index + 1 }}</small
+                ><strong>{{ value.toFixed(1) }}</strong>
               </div>
             }
           </div>
@@ -85,7 +97,11 @@
         @if (data.available) {
           <p class="muted">{{ data.method }}. Review flagged expenses before acting.</p>
           @for (item of data.items ?? []; track item.id) {
-            <p>{{ item.title }} · {{ item.amount }}</p>
+            <div class="insight-row">
+              <strong>{{ item.title }}</strong><span class="badge" data-status="pending">{{
+                item.amount
+              }}</span>
+            </div>
           }
           @if (!data.items?.length) {
             <p>No anomalies detected.</p>

@@ -1,6 +1,5 @@
-<section class="space-y-6">
+<section class="space-y-5">
   <div>
-    <p class="eyebrow">STAY INFORMED</p>
     <h1>Notifications</h1>
     <p class="muted">Workflow actions and operational alerts appear here.</p>
   </div>
@@ -15,6 +14,7 @@
     @for (item of notifications(); track item.id) {
       <article
         class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 py-4"
+        [class.unread-notification]="!item.read"
       >
         <div>
           <strong>{{ item.title }}</strong>
@@ -24,12 +24,12 @@
         @if (!item.read) {
           <button mat-stroked-button (click)="markRead(item.id)">Mark read</button>
         } @else {
-          <span class="muted">Read</span>
+          <span class="badge" data-status="done">Read</span>
         }
       </article>
     }
     @if (!notifications().length) {
-      <p class="muted">No notifications yet.</p>
+      <div class="module-empty">No notifications yet.</div>
     }
   </section>
 </section>

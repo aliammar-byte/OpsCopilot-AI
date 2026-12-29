@@ -1,6 +1,5 @@
-<section class="space-y-6">
+<section class="space-y-5">
   <div>
-    <p class="eyebrow">KNOWLEDGE BASE</p>
     <h1>Company documents</h1>
     <p class="muted">Upload a policy and ask questions grounded in retrieved passages.</p>
   </div>
@@ -14,15 +13,19 @@
     <section class="panel p-5">
       <h2>Upload a document</h2>
       <p class="muted">TXT, PDF or DOCX, up to 2 MB and 24 text chunks.</p>
-      <input
-        type="file"
-        accept=".txt,.pdf,.docx"
-        (change)="choose($event)"
-        aria-label="Select a document"
-      /><button class="mt-3" mat-flat-button (click)="upload()" [disabled]="!file || busy()">
-        Index document
-      </button>
-      <div class="mt-5 space-y-2">
+      <div class="upload-zone">
+        <span class="stat-icon" data-icon="knowledge" aria-hidden="true"></span>
+        <input
+          type="file"
+          accept=".txt,.pdf,.docx"
+          (change)="choose($event)"
+          aria-label="Select a document"
+        /><button class="mt-3" mat-flat-button (click)="upload()" [disabled]="!file || busy()">
+          Index document
+        </button>
+      </div>
+      <h3 class="subheading mt-5">Indexed documents</h3>
+      <div class="mt-3 space-y-2">
         @for (item of documents(); track item.id) {
           <div class="flex items-center justify-between gap-2 border-t border-slate-200 py-2">
             <span>{{ item.fileName }}</span><button mat-button (click)="download(item)">
@@ -31,7 +34,7 @@
           </div>
         }
         @if (!documents().length) {
-          <p class="muted">No documents uploaded yet.</p>
+          <div class="module-empty">No documents uploaded yet.</div>
         }
       </div>
     </section>
@@ -48,15 +51,25 @@
         /><button mat-flat-button [disabled]="busy()">Ask</button>
       </form>
       @if (busy()) {
-        <p role="status">Searching…</p>
+        <p class="loading-note mt-3" role="status">
+          <span class="spinner" aria-hidden="true"></span> Searching…
+        </p>
       }
       @if (answer()) {
-        <p class="mt-5 whitespace-pre-wrap">{{ answer() }}</p>
+        <div class="document-answer">
+          <h3>Answer</h3>
+          <p class="whitespace-pre-wrap">{{ answer() }}</p>
+        </div>
+      }
+      @if (!answer() && !busy()) {
+        <div class="module-empty mt-4">
+          Ask a question to retrieve relevant passages from your uploaded documents.
+        </div>
       }
       @if (sources().length) {
         <h3 class="mt-5">Sources</h3>
         @for (source of sources(); track source.id) {
-          <article class="mt-2 rounded-lg border border-slate-200 p-3">
+          <article class="source-card mt-2">
             <strong
               >[{{ source.number }}] {{ source.fileName }} · passage {{ source.ordinal }}</strong
             >

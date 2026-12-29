@@ -28,7 +28,6 @@ type ExpenseAnomalies = {
   templateUrl: './analytics-page.html',
 })
 export class AnalyticsPage {
-  readonly Math = Math;
   readonly canMove = ['admin', 'manager'].includes(sessionStorage.getItem('ops-role') ?? '');
   readonly products = signal<Product[]>([]);
   readonly alerts = signal<AlertData | null>(null);
@@ -39,6 +38,9 @@ export class AnalyticsPage {
   productId = '';
   delta = -1;
   reason = 'consumption';
+  barHeight(value: number, values: number[]): number {
+    return Math.max(0, (value / Math.max(1, ...values)) * 112);
+  }
   constructor(private readonly api: Api) {
     this.load();
   }

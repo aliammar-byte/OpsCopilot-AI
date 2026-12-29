@@ -2,67 +2,126 @@
   @if (!token()) {
     <main class="auth-shell">
       <section class="hero">
-        <div class="mark">OC</div>
-        <p class="eyebrow">OPERATIONS, IN ONE PLACE</p>
-        <h1>Keep work moving.</h1>
-        <p>
-          Manage the records and approvals behind your daily operations from one clear workspace.
-        </p>
-        <div class="hero-grid">
-          <span>01 &nbsp;Organize</span><span>02 &nbsp;Track</span><span>03 &nbsp;Approve</span>
+        <div class="auth-brand">
+          <span class="mark">OC</span><span>OpsCopilot <b>AI</b></span>
         </div>
+        <div class="hero-content">
+          <p class="eyebrow">AI-powered business operations</p>
+          <h1>One workspace.<br />Every operation.</h1>
+          <p>
+            Manage your team, inventory, approvals and daily work. Get answers and automate routine
+            operations with your AI copilot.
+          </p>
+          <div class="hero-features">
+            <div>
+              <span class="hero-icon" data-icon="dashboard" aria-hidden="true"></span>
+              <div>
+                <strong>See the big picture</strong
+                ><small>Live operational metrics and alerts</small>
+              </div>
+            </div>
+            <div>
+              <span class="hero-icon" data-icon="copilot" aria-hidden="true"></span>
+              <div>
+                <strong>Work with AI</strong
+                ><small>Questions, document answers and action proposals</small>
+              </div>
+            </div>
+            <div>
+              <span class="hero-icon" data-icon="workflows" aria-hidden="true"></span>
+              <div>
+                <strong>Automate with control</strong
+                ><small>Reviewed workflows and human approvals</small>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="hero-footer">OpsCopilot AI · Business operations platform</p>
       </section>
-      <section class="auth-card">
-        <p class="eyebrow">WELCOME TO OPSCOPILOT</p>
-        <h2>{{ mode === 'login' ? 'Sign in' : 'Create a workspace' }}</h2>
-        <p class="muted">
-          {{
-            mode === 'login' ? 'Enter your account details.' : 'Set up your team in a few seconds.'
-          }}
-        </p>
-        <form (ngSubmit)="authenticate()">
-          @if (mode === 'register') {
-            <label
-              >Workspace name<input
-                name="workspace"
-                [(ngModel)]="workspaceName"
-                required
-                minlength="2" /></label
-            ><label
-              >Your name<input name="name" [(ngModel)]="fullName" required minlength="2"
-            /></label>
-          }
-          <label
-            >Email address<input name="email" type="email" [(ngModel)]="email" required /></label
-          ><label
-            >Password<input
-              name="password"
-              type="password"
-              [(ngModel)]="password"
-              required
-              [attr.minlength]="mode === 'register' ? 12 : null"
-          /></label>
-          @if (error()) {
-            <p class="error" role="alert">{{ error() }}</p>
-          }
-          @if (notice()) {
-            <p class="success" role="status">{{ notice() }}</p>
-          }
-          <button class="primary" type="submit" [disabled]="loading()">
-            {{ loading() ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create workspace' }}
-          </button>
-        </form>
+      <section class="auth-side">
         <button
-          class="text-button"
-          (click)="mode = mode === 'login' ? 'register' : 'login'; error.set('')"
+          class="theme auth-theme"
+          type="button"
+          (click)="toggleTheme()"
+          [attr.aria-label]="dark() ? 'Use light theme' : 'Use dark theme'"
         >
-          {{
-            mode === 'login' ? 'New here? Create a workspace' : 'Already have an account? Sign in'
-          }}
+          <span [attr.data-icon]="dark() ? 'sun' : 'moon'" aria-hidden="true"></span>
         </button>
-        <button class="text-button" type="button" (click)="startDemo()" [disabled]="loading()">
-          Explore a one-hour sample workspace
-        </button>
+        <div class="auth-card">
+          <h2>{{ mode === 'login' ? 'Sign in' : 'Create a workspace' }}</h2>
+          <p class="muted">
+            {{
+              mode === 'login'
+                ? 'Sign in to your OpsCopilot workspace.'
+                : 'Create your team’s operations workspace.'
+            }}
+          </p>
+          <form (ngSubmit)="authenticate()">
+            @if (mode === 'register') {
+              <label
+                >Workspace name<input
+                  name="workspace"
+                  [(ngModel)]="workspaceName"
+                  required
+                  minlength="2" /></label
+              ><label
+                >Your name<input name="name" [(ngModel)]="fullName" required minlength="2"
+              /></label>
+            }
+            <label
+              >Email address<input
+                name="email"
+                type="email"
+                [(ngModel)]="email"
+                autocomplete="email"
+                required /></label
+            ><label
+              >Password<input
+                name="password"
+                type="password"
+                [(ngModel)]="password"
+                [attr.autocomplete]="mode === 'register' ? 'new-password' : 'current-password'"
+                required
+                [attr.minlength]="mode === 'register' ? 12 : null"
+            /></label>
+            @if (error()) {
+              <p class="error" role="alert">{{ error() }}</p>
+            }
+            @if (notice()) {
+              <p class="success" role="status">{{ notice() }}</p>
+            }
+            <button class="primary" type="submit" [disabled]="loading()">
+              {{ loading() ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create workspace' }}
+            </button>
+          </form>
+          <button
+            class="text-button"
+            [disabled]="loading()"
+            (click)="mode = mode === 'login' ? 'register' : 'login'; error.set(''); notice.set('')"
+          >
+            {{
+              mode === 'login' ? 'New here? Create a workspace' : 'Already have an account? Sign in'
+            }}
+          </button>
+          <div class="auth-divider"><span>Or explore without an account</span></div>
+          <button class="demo-button" type="button" (click)="startDemo()" [disabled]="loading()">
+            <span data-icon="dashboard" aria-hidden="true"></span>
+            {{
+              demoStarting()
+                ? 'Preparing your sample workspace…'
+                : 'Explore a one-hour sample workspace'
+            }}
+            <span data-icon="arrow" aria-hidden="true"></span>
+          </button>
+          @if (demoStarting()) {
+            <p class="loading-note" role="status">
+              <span class="spinner" aria-hidden="true"></span> The free hosted service may take a
+              moment to wake up. Please keep this page open.
+            </p>
+          } @else {
+            <p class="sample-note">Private, fictional sample data. No account required.</p>
+          }
+        </div>
       </section>
     </main>
   } @else {
@@ -76,18 +135,27 @@
             [attr.aria-expanded]="mobileMenu()"
             aria-label="Toggle navigation"
           >
-            ☰
+            <span data-icon="menu" aria-hidden="true"></span>
           </button>
         </div>
         <div class="workspace-label">WORKSPACE</div>
         <nav aria-label="Main navigation" [class.mobile-open]="mobileMenu()">
-          <button [class.active]="selected() === 'dashboard'" (click)="select('dashboard')">
-            ◫ <span>Overview</span>
+          <button
+            [class.active]="selected() === 'dashboard'"
+            [attr.aria-current]="selected() === 'dashboard' ? 'page' : null"
+            (click)="select('dashboard')"
+          >
+            <span data-icon="dashboard" aria-hidden="true"></span><span>Overview</span>
           </button>
           <p class="nav-heading">OPERATIONS</p>
           @for (kind of kinds; track kind) {
-            <button [class.active]="selected() === kind" (click)="select(kind)">
-              <span class="nav-dot"></span><span>{{ kind[0].toUpperCase() + kind.slice(1) }}</span>
+            <button
+              [class.active]="selected() === kind"
+              [attr.aria-current]="selected() === kind ? 'page' : null"
+              (click)="select(kind)"
+            >
+              <span [attr.data-icon]="kind" aria-hidden="true"></span
+              ><span>{{ kind[0].toUpperCase() + kind.slice(1) }}</span>
             </button>
           }
           <p class="nav-heading">INTELLIGENCE</p>
@@ -98,80 +166,154 @@
                 role() === 'admin' ||
                 role() === 'manager'
               ) {
-                <button [class.active]="selected() === page.id" (click)="select(page.id)">
-                  <span class="nav-dot"></span><span>{{ page.label }}</span>
+                <button
+                  [class.active]="selected() === page.id"
+                  [attr.aria-current]="selected() === page.id ? 'page' : null"
+                  (click)="select(page.id)"
+                >
+                  <span [attr.data-icon]="page.id" aria-hidden="true"></span
+                  ><span>{{ page.label }}</span>
                 </button>
               }
             }
           }
         </nav>
         <div class="sidebar-foot">
-          <span class="avatar">{{ name().charAt(0).toUpperCase() }}</span><span>{{ name() }}</span
-          ><button class="logout" (click)="logout()" aria-label="Sign out">↗</button>
+          <span class="avatar">{{ name().charAt(0).toUpperCase() }}</span>
+          <div class="profile">
+            <strong>{{ name() }}</strong><small>{{ isDemo() ? 'Sample workspace' : role() }}</small>
+          </div>
+          <button class="logout" (click)="logout()" aria-label="Sign out">
+            <span data-icon="logout" aria-hidden="true"></span>
+          </button>
         </div>
       </aside>
       <main class="content">
         <header class="topbar">
-          <span
-            >Workspace /
-            <strong>{{
-              selected() === 'dashboard'
-                ? 'Overview'
-                : selected()[0].toUpperCase() + selected().slice(1)
-            }}</strong></span
-          ><button
-            class="theme"
-            (click)="dark.set(!dark())"
-            [attr.aria-label]="dark() ? 'Use light theme' : 'Use dark theme'"
-          >
-            {{ dark() ? '☀' : '☾' }}
-          </button>
-          <button class="mobile-logout" (click)="logout()">Sign out</button>
+          <div class="breadcrumb">
+            <span>Workspace</span><span class="crumb-separator" aria-hidden="true">/</span
+            ><strong>{{ pageTitle() }}</strong>
+          </div>
+          <div class="topbar-actions">
+            <button
+              class="theme"
+              (click)="toggleTheme()"
+              [attr.aria-label]="dark() ? 'Use light theme' : 'Use dark theme'"
+            >
+              <span [attr.data-icon]="dark() ? 'sun' : 'moon'" aria-hidden="true"></span>
+            </button>
+            <button class="mobile-logout" (click)="logout()">Sign out</button>
+          </div>
         </header>
         <div class="page">
           @if (isDemo()) {
-            <p class="demo-banner" role="status">
-              Fictional sample data · Private session expires after one hour. Only personal tasks
-              can be added.
-            </p>
+            <div class="demo-banner" role="status">
+              <span class="demo-indicator" aria-hidden="true"></span
+              ><strong>Sample workspace</strong
+              ><span
+                >Fictional sample data · Private one-hour session · Only personal tasks can be
+                added.</span
+              >
+            </div>
           }
           @if (selected() === 'dashboard') {
-            <div class="page-head">
+            <div class="page-head dashboard-head">
               <div>
-                <p class="eyebrow">WORKSPACE OVERVIEW</p>
                 <h1>Good to see you, {{ name().split(' ')[0] }}.</h1>
-                <p class="muted">A live view of your operations.</p>
+                <p class="muted">Here’s what’s happening across your workspace.</p>
               </div>
+              <button
+                class="secondary"
+                type="button"
+                (click)="select('dashboard')"
+                [disabled]="loading()"
+              >
+                <span data-icon="refresh" aria-hidden="true"></span> Refresh data
+              </button>
             </div>
             @if (dashboard(); as data) {
               <div class="stat-grid">
                 <article class="stat">
-                  <span>Employees</span><strong>{{ data.employees }}</strong
-                  ><small>People on record</small>
+                  <div class="stat-top">
+                    <span>Employees</span
+                    ><span class="stat-icon" data-icon="employee" aria-hidden="true"></span>
+                  </div>
+                  <strong>{{ data.employees }}</strong><small>People on record</small>
                 </article>
                 <article class="stat">
-                  <span>Pending approvals</span><strong>{{ data.pendingApprovals }}</strong
-                  ><small>Awaiting a decision</small>
+                  <div class="stat-top">
+                    <span>Pending approvals</span
+                    ><span class="stat-icon amber" data-icon="approvals" aria-hidden="true"></span>
+                  </div>
+                  <strong>{{ data.pendingApprovals }}</strong><small>Awaiting a decision</small>
                 </article>
                 <article class="stat">
-                  <span>Open tasks</span><strong>{{ data.openTasks }}</strong
-                  ><small>Work in progress</small>
+                  <div class="stat-top">
+                    <span>Open tasks</span
+                    ><span class="stat-icon blue" data-icon="task" aria-hidden="true"></span>
+                  </div>
+                  <strong>{{ data.openTasks }}</strong><small>Work in progress</small>
                 </article>
                 <article class="stat">
-                  <span>Low stock products</span><strong>{{ data.lowStock }}</strong
-                  ><small>At or below each reorder level</small>
+                  <div class="stat-top">
+                    <span>Low stock products</span
+                    ><span class="stat-icon amber" data-icon="product" aria-hidden="true"></span>
+                  </div>
+                  <strong>{{ data.lowStock }}</strong><small>At or below reorder level</small>
                 </article>
               </div>
-              <section class="panel intro">
-                <span class="circle">✦</span>
-                <div>
-                  <h3>Start with your records</h3>
+              <div class="dashboard-grid">
+                <section class="panel attention-panel">
+                  <h2>Needs attention</h2>
+                  <p class="muted">Review outstanding work and stock levels.</p>
+                  @if (role() === 'admin' || role() === 'manager') {
+                    <button class="dashboard-row" (click)="select('approvals')">
+                      <span class="row-icon" data-icon="approvals" aria-hidden="true"></span
+                      ><span
+                        ><strong>Review pending requests</strong
+                        ><small>Leave, purchases and expenses</small></span
+                      ><b>{{ data.pendingApprovals }}</b
+                      ><span data-icon="arrow" aria-hidden="true"></span>
+                    </button>
+                  }
+                  <button class="dashboard-row" (click)="select('task')">
+                    <span class="row-icon" data-icon="task" aria-hidden="true"></span
+                    ><span
+                      ><strong>View open work</strong
+                      ><small>Tasks across your workspace</small></span
+                    ><b>{{ data.openTasks }}</b
+                    ><span data-icon="arrow" aria-hidden="true"></span>
+                  </button>
+                  <button class="dashboard-row" (click)="select('analytics')">
+                    <span class="row-icon" data-icon="product" aria-hidden="true"></span
+                    ><span
+                      ><strong>Check stock alerts</strong
+                      ><small>Products at reorder level</small></span
+                    ><b>{{ data.lowStock }}</b
+                    ><span data-icon="arrow" aria-hidden="true"></span>
+                  </button>
+                </section>
+                <section class="copilot-card">
+                  <span class="copilot-card-icon" data-icon="copilot" aria-hidden="true"></span>
+                  <h2>Your AI copilot</h2>
                   <p>
-                    Use the navigation to add people, track work, and review requests. Figures here
-                    update from your workspace data.
+                    Find answers in your business records, prepare actions and explore your company
+                    knowledge.
                   </p>
-                </div>
-              </section>
+                  <button class="copilot-cta" (click)="select('copilot')">
+                    Open Copilot <span data-icon="arrow" aria-hidden="true"></span>
+                  </button>
+                  <button class="copilot-link" (click)="select('knowledge')">
+                    Explore documents <span data-icon="arrow" aria-hidden="true"></span>
+                  </button>
+                </section>
+              </div>
+            } @else if (loading()) {
+              <div class="stat-grid" aria-hidden="true">
+                @for (item of [1, 2, 3, 4]; track item) {
+                  <div class="panel skeleton-card"><span></span><span></span><span></span></div>
+                }
+              </div>
             }
           } @else if (selected() === 'copilot') {
             <app-ai-studio />
@@ -192,8 +334,7 @@
           } @else {
             <div class="page-head">
               <div>
-                <p class="eyebrow">OPERATIONS / {{ selected().toUpperCase() }}</p>
-                <h1>{{ selected()[0].toUpperCase() + selected().slice(1) }}</h1>
+                <h1>{{ pageTitle() }}</h1>
                 <p class="muted">Manage {{ selected() }} records for your workspace.</p>
               </div>
             </div>
@@ -346,7 +487,10 @@
             }
             <section class="panel list-panel">
               <div class="list-head">
-                <h2>Records</h2>
+                <div>
+                  <h2>Records</h2>
+                  <p class="muted record-count">{{ recordTotal() }} records</p>
+                </div>
                 <div class="search">
                   <input
                     aria-label="Search records"
@@ -372,13 +516,19 @@
                 <div class="empty">
                   <span>◫</span>
                   <h3>No records found</h3>
-                  <p>Create one above or try a different search.</p>
+                  <p>
+                    {{
+                      canCreateKind()
+                        ? 'Create one above or try a different search.'
+                        : 'Try a different search or filter.'
+                    }}
+                  </p>
                 </div>
               } @else {
                 <div class="record-list">
                   @for (record of records(); track record.id) {
                     <article class="record">
-                      <div>
+                      <div class="record-info">
                         <h3>{{ record.title }}</h3>
                         <p>{{ record.description || 'No description' }}</p>
                         @if (record.code) {
@@ -437,7 +587,7 @@
                         @if (record.reorderLevel !== null) {
                           <span>Reorder at {{ record.reorderLevel }}</span>
                         }
-                        <span class="badge" [class.pending]="record.status === 'pending'">{{
+                        <span class="badge" [attr.data-status]="record.status">{{
                           record.status
                         }}</span>
                         @if (canEditRecord(record)) {
@@ -447,8 +597,19 @@
                           record.status === 'pending' &&
                           (role() === 'admin' || role() === 'manager')
                         ) {
-                          <button (click)="decide(record.id, 'approved')">Approve</button
-                          ><button (click)="decide(record.id, 'rejected')">Reject</button>
+                          <button
+                            class="approve-button"
+                            (click)="decide(record.id, 'approved')"
+                            [disabled]="loading()"
+                          >
+                            Approve</button
+                          ><button
+                            class="reject-button"
+                            (click)="decide(record.id, 'rejected')"
+                            [disabled]="loading()"
+                          >
+                            Reject
+                          </button>
                         }
                       </div>
                     </article>
@@ -475,7 +636,9 @@
             </section>
           }
           @if (loading()) {
-            <p role="status">Loading…</p>
+            <p class="loading-note" role="status">
+              <span class="spinner" aria-hidden="true"></span> Loading…
+            </p>
           }
           @if (notice()) {
             <p class="success" role="status">{{ notice() }}</p>

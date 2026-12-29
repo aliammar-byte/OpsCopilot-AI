@@ -1,6 +1,5 @@
-<section class="space-y-6">
+<section class="space-y-5">
   <div>
-    <p class="eyebrow">WORKSPACE ADMINISTRATION</p>
     <h1>Settings & audit</h1>
     <p class="muted">Manage members, review activity, and monitor AI usage.</p>
   </div>
@@ -24,32 +23,37 @@
   </section>
   <section class="panel p-5">
     <h2>Team members</h2>
-    <form class="grid gap-2 md:grid-cols-4" (ngSubmit)="addMember()">
-      <input
-        name="memberName"
-        [(ngModel)]="memberName"
-        required
-        placeholder="Full name"
-        aria-label="Member name"
-      /><input
-        name="memberEmail"
-        [(ngModel)]="memberEmail"
-        required
-        type="email"
-        placeholder="Email"
-        aria-label="Member email"
-      /><input
-        name="memberPassword"
-        [(ngModel)]="memberPassword"
-        required
-        minlength="12"
-        type="password"
-        placeholder="Initial password"
-        aria-label="Initial password"
-      /><select name="memberRole" [(ngModel)]="memberRole" aria-label="Member role">
-        <option value="member">Member</option>
-        <option value="manager">Manager</option>
-        <option value="admin">Admin</option></select
+    <form class="grid gap-3 md:grid-cols-2 xl:grid-cols-4" (ngSubmit)="addMember()">
+      <label
+        >Full name<input
+          name="memberName"
+          [(ngModel)]="memberName"
+          required
+          placeholder="Full name"
+          aria-label="Member name" /></label
+      ><label
+        >Email address<input
+          name="memberEmail"
+          [(ngModel)]="memberEmail"
+          required
+          type="email"
+          placeholder="Email"
+          aria-label="Member email" /></label
+      ><label
+        >Initial password<input
+          name="memberPassword"
+          [(ngModel)]="memberPassword"
+          required
+          minlength="12"
+          type="password"
+          placeholder="Initial password"
+          aria-label="Initial password" /></label
+      ><label
+        >Role<select name="memberRole" [(ngModel)]="memberRole" aria-label="Member role">
+          <option value="member">Member</option>
+          <option value="manager">Manager</option>
+          <option value="admin">Admin</option>
+        </select></label
       ><button mat-flat-button>Add member</button>
     </form>
     <div class="mt-5 space-y-2">
@@ -88,7 +92,7 @@
         </p>
       }
       @if (!audits().length) {
-        <p class="muted">No audit events yet.</p>
+        <div class="module-empty">No audit events yet.</div>
       }
     </section>
     <section class="panel p-5">
@@ -100,7 +104,7 @@
         </p>
       }
       @if (!usage().length) {
-        <p class="muted">No AI usage yet.</p>
+        <div class="module-empty">No AI usage yet.</div>
       }
     </section>
   </div>
