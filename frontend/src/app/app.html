@@ -488,7 +488,7 @@
             <section class="panel list-panel">
               <div class="list-head">
                 <div>
-                  <h2>Records</h2>
+                  <h2>{{ pageTitle() }} directory</h2>
                   <p class="muted record-count">{{ recordTotal() }} records</p>
                 </div>
                 <div class="search">
@@ -524,13 +524,20 @@
                     }}
                   </p>
                 </div>
+              } @else if (loading() && records().length === 0) {
+                <div class="record-skeletons" aria-hidden="true">
+                  @for (item of [1, 2, 3]; track item) {
+                    <div class="record-skeleton"><span></span><span></span><span></span></div>
+                  }
+                </div>
               } @else {
                 <div class="record-list">
+                  <div class="record-column-head" aria-hidden="true"><span>Record details</span><span>Metrics</span><span>Status &amp; actions</span></div>
                   @for (record of records(); track record.id) {
                     <article class="record">
                       <div class="record-info">
-                        <h3>{{ record.title }}</h3>
-                        <p>{{ record.description || 'No description' }}</p>
+                        <div class="record-identity"><span class="record-symbol" [attr.data-icon]="selected()" aria-hidden="true"></span><div><h3>{{ record.title }}</h3>
+                        <p>{{ (record.description || 'No description').replaceAll('Â·', '·') }}</p></div></div>
                         @if (record.code) {
                           <p>Code: {{ record.code }}</p>
                         }
@@ -577,7 +584,7 @@
                           <p>{{ relatedKind() }}: {{ linked }}</p>
                         }
                       </div>
-                      <div class="record-meta">
+                      <div class="record-metrics">
                         @if (record.amount !== null) {
                           <span>{{ record.amount }}</span>
                         }
@@ -587,8 +594,10 @@
                         @if (record.reorderLevel !== null) {
                           <span>Reorder at {{ record.reorderLevel }}</span>
                         }
+                        </div>
+                      <div class="record-meta">
                         <span class="badge" [attr.data-status]="record.status">{{
-                          record.status
+                          record.status.replaceAll('_', ' ')
                         }}</span>
                         @if (canEditRecord(record)) {
                           <button type="button" (click)="edit(record)">Edit</button>
