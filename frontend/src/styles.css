@@ -1826,3 +1826,37 @@ body {
  .app .stat-top,.app .stat small { font-size:.78rem; }
  .app .attention-panel,.app .copilot-card { padding:18px; }
 }
+
+/* Match filter controls precisely, including keyboard focus. */
+.app .search {
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(138px, auto) auto;
+}
+.app .search input:not([type='checkbox']),
+.app .search select,
+.app .search button {
+  box-sizing: border-box;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  line-height: 20px;
+  padding: 0 12px;
+}
+.app .search select {
+  appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23778899' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+.app .search :is(input, select, button):focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -3px;
+}
+@media (max-width: 650px) {
+  .app .search {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
