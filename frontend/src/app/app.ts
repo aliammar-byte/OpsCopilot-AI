@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { AiStudio } from './ai-studio';
 import { DocumentCenter } from './document-center';
@@ -127,6 +128,7 @@ export class App {
   editingOwnerId: string | null = null;
   editingStatus = 'open';
   private readonly base = '';
+  private navigation = new Subscription();
 
   canCreateKind(): boolean {
     if (this.isDemo()) return this.selected() === 'task';
@@ -199,6 +201,7 @@ export class App {
     );
   }
   authenticate(): void {
+    if (this.loading()) return;
     this.error.set('');
     this.loading.set(true);
     if (this.mode === 'register') {
@@ -244,6 +247,7 @@ export class App {
       });
   }
   startDemo(): void {
+    if (this.loading()) return;
     this.error.set('');
     this.loading.set(true);
     this.http
@@ -264,6 +268,10 @@ export class App {
       });
   }
   logout(): void {
+    this.navigation.unsubscribe();
+    this.loading.set(false);
+    this.dashboard.set(null);
+    this.relatedOptions.set([]);
     this.http.post('/api/auth/logout', {}, { withCredentials: true }).subscribe();
     sessionStorage.removeItem('ops-token');
     sessionStorage.removeItem('ops-name');
@@ -274,7 +282,11 @@ export class App {
     this.records.set([]);
   }
   select(kind: string): void {
+    this.navigation.unsubscribe();
+    this.navigation = new Subscription();
     if (this.selected() !== kind) {
+      this.records.set([]);
+      this.recordTotal.set(0);
       this.recordPage = 1;
       this.search = '';
       this.statusFilter = '';
@@ -291,7 +303,7 @@ export class App {
     }
     this.loading.set(true);
     if (kind === 'dashboard') {
-      this.http
+      this.navigation.add(this.http
         .get<Dashboard>(`${this.base}/api/dashboard`, { headers: this.headers() })
         .subscribe({
           next: (data) => {
@@ -299,21 +311,21 @@ export class App {
             this.loading.set(false);
           },
           error: (e) => this.fail(e),
-        });
+        }));
       return;
     }
     const relatedKind = this.relatedKind();
     if (relatedKind) {
-      this.http
+      this.navigation.add(this.http
         .get<Page>(`${this.base}/api/records/${relatedKind}?pageSize=100`, {
           headers: this.headers(),
         })
         .subscribe({
           next: (data) => this.relatedOptions.set(data.items),
           error: () => this.error.set(`Unable to load ${relatedKind} choices.`),
-        });
+        }));
     }
-    this.http
+    this.navigation.add(this.http
       .get<Page>(
         `${this.base}/api/records/${kind}?search=${encodeURIComponent(this.search)}&status=${encodeURIComponent(this.statusFilter)}&page=${this.recordPage}`,
         {
@@ -327,7 +339,7 @@ export class App {
           this.loading.set(false);
         },
         error: (e) => this.fail(e),
-      });
+      }));
   }
   create(): void {
     if (!this.title.trim()) return;
