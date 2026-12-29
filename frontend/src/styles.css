@@ -1,3 +1,5 @@
+@import 'tailwindcss';
+@import '@angular/material/prebuilt-themes/azure-blue.css';
 /* You can add global styles to this file, and also import other style files */
 html,
 body {
@@ -5,8 +7,7 @@ body {
   min-height: 100%;
   font-family: Inter, Arial, sans-serif;
 }
-@import 'tailwindcss';
-@import '@angular/material/prebuilt-themes/azure-blue.css';
+
 
 app-ai-studio,
 app-document-center,
@@ -184,3 +185,63 @@ app-analytics-page button[mat-flat-button] {
   background: #267c4a;
   color: white;
 }
+
+/* Shared workspace design system. Theme tokens inherit from the application shell. */
+.app { --bg:#f5f7fa; --surface:#ffffff; --text:#17212e; --muted:#58677a; --line:#dce3eb; --accent:#047857; --accent-soft:#e5f5ee; --subtle:#eef2f6; --danger:#b42318; color-scheme:light; font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+.app.dark { --bg:#10151d; --surface:#19212c; --text:#edf2f8; --muted:#aab8ca; --line:#344253; --accent:#6ee7b7; --accent-soft:#173b34; --subtle:#242f3e; --danger:#fda4af; color-scheme:dark; }
+.app .sidebar { background:var(--surface); color:var(--text); border-right:1px solid var(--line); }
+.app .sidebar .brand,.app .sidebar .logout,.app .mobile-toggle { color:var(--text); }
+.app .sidebar .brand b,.app .eyebrow { color:var(--accent); }
+.app .sidebar .brand { margin-bottom:1.75rem; }
+.app .sidebar .nav-heading,.app .workspace-label { color:var(--muted); letter-spacing:.09em; }
+.app .sidebar nav button { color:var(--muted); font-size:.875rem; font-weight:500; min-height:40px; }
+.app .sidebar nav button:hover,.app .sidebar nav button.active { background:var(--accent-soft); color:var(--accent); }
+.app .sidebar nav button.active { font-weight:650; }
+.app .sidebar-foot { border-color:var(--line); }
+.app .topbar { height:60px; position:sticky; top:0; z-index:5; }
+.app .page { max-width:1440px; padding:2rem clamp(1rem,3vw,3rem); }
+.app h1 { font-size:clamp(1.65rem,3vw,2.35rem); letter-spacing:-.035em; font-weight:700; }
+.app h2 { font-size:1.125rem; letter-spacing:-.02em; font-weight:650; }
+.app h3 { font-weight:650; }
+.app .panel,.app .stat { border-radius:12px; box-shadow:0 2px 8px #10182808; }
+.app .stat { gap:.65rem; padding:1.25rem; border-top:3px solid var(--accent); }
+.app .stat strong { font-variant-numeric:tabular-nums; font-size:2rem; }
+.app .demo-banner { background:var(--accent-soft); color:var(--accent); border:1px solid var(--line); padding:.75rem 1rem; border-radius:9px; margin-bottom:1.5rem; font-size:.82rem; }
+.app input,.app select,.app textarea { min-width:0; max-width:100%; background:var(--surface); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:.65rem .85rem; min-height:42px; font:inherit; }
+.app input::placeholder,.app textarea::placeholder { color:var(--muted); opacity:1; }
+.app input:focus,.app select:focus,.app textarea:focus { outline:2px solid var(--accent); outline-offset:2px; }
+.app button:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+.app button[mat-flat-button],.app .primary { background:#047857; color:#fff; border-radius:8px; font:600 .875rem/1.4 Inter,system-ui,sans-serif; min-height:40px; padding:.65rem 1rem; }
+.app button[mat-stroked-button],.app button[mat-button] { color:var(--accent); border-radius:8px; font:600 .875rem/1.4 Inter,system-ui,sans-serif; }
+.app button[mat-stroked-button] { border-color:var(--line); }
+.app button:disabled { opacity:.55; cursor:not-allowed; }
+.app .text-button { color:var(--accent); }
+.app .error { color:var(--danger); padding:.75rem 1rem; border:1px solid currentColor; border-radius:8px; }
+.app .success { color:var(--accent); }
+.app .bg-emerald-50 { background:var(--accent-soft); color:var(--text); }
+.app .bg-slate-100 { background:var(--subtle); color:var(--text); }
+.app .border-slate-200 { border-color:var(--line); }
+.app .hover\\:bg-emerald-50:hover { background:var(--accent-soft); color:var(--text); }
+.app app-ai-studio form input,.app app-document-center form input { flex:1; width:100%; }
+.app app-ai-studio article { overflow-wrap:anywhere; line-height:1.65; }
+.app app-ai-studio article strong { color:var(--accent); font-size:.8rem; }
+.app app-ai-studio [aria-live] { min-height:340px; max-height:55vh; overflow-y:auto; }
+.app app-ai-studio aside button { overflow-wrap:anywhere; }
+.app .record-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); align-items:end; }
+.app .record-form label { min-width:0; }
+.app .record { padding:1rem .5rem; }
+.app .record:hover { background:var(--subtle); }
+.app .record > div:first-child { min-width:0; overflow-wrap:anywhere; }
+.app .badge { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+.app .badge.pending { background:#fef3c7; color:#854d0e; }
+.app .pagination { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; padding-top:1rem; border-top:1px solid var(--line); color:var(--muted); font-size:.85rem; }
+.app .pagination button { border:1px solid var(--line); border-radius:8px; padding:.5rem .8rem; background:var(--surface); color:var(--text); }
+.app .hero { background:linear-gradient(145deg,#102a27,#064e3b); }
+.app .hero h1 { font-size:clamp(2.5rem,5vw,4.5rem); color:#fff; }
+.app .hero .eyebrow { color:#a7f3d0; }
+.app .auth-card { width:min(440px,88%); }
+.app .auth-card h2 { font-size:2rem; }
+.app .auth-card .text-button:last-child { display:block; width:100%; padding:.85rem; border:1px solid var(--line); border-radius:8px; background:var(--surface); }
+@media(min-width:651px) { .app .sidebar { position:sticky; top:0; height:100vh; overflow-y:auto; } }
+@media(min-width:651px) and (max-width:900px) { .app .shell { grid-template-columns:210px minmax(0,1fr); } .app .sidebar .brand > span:last-child,.app .workspace-label,.app .nav-heading,.app .sidebar nav button span:last-child,.app .sidebar-foot > span:not(.avatar),.app .logout { display:initial; } .app .sidebar nav button { justify-content:flex-start; } }
+@media(max-width:650px) { .app .search { flex-wrap:wrap; width:100%; } .app .search input { max-width:none; } .app .stat { padding:1rem; } .app app-ai-studio [aria-live] { min-height:240px; } }
