@@ -11,6 +11,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libomp-dev
       - run: dotnet restore backend/OpsCopilot.slnx
       - run: dotnet format whitespace backend/OpsCopilot.slnx --verify-no-changes --no-restore
       - run: dotnet build backend/OpsCopilot.slnx --no-restore --configuration Release --warnaserror
