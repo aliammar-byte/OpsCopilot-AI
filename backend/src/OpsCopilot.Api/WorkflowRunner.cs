@@ -78,7 +78,7 @@ public sealed class WorkflowRunner(OpsDbContext db, IHubContext<NotificationHub>
                     throw new InvalidOperationException("Event source is invalid.");
                 query = query.Where(x => x.Id == sourceId);
             }
-            var candidates = await query.AsNoTracking().OrderBy(x => x.CreatedAt).Take(20).ToListAsync(ct);
+            var candidates = await query.AsNoTracking().OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).Take(20).ToListAsync(ct);
             var prefix = $"Workflow {workflow.Id}; source ";
             var targetKind = workflow.Action == "prepare_purchase" ? "purchase" : "task";
             var prior = workflow.Action == "notify" ? [] : await db.Records.AsNoTracking()
@@ -87,53 +87,65 @@ public sealed class WorkflowRunner(OpsDbContext db, IHubContext<NotificationHub>
             var recipients = await db.Members.AsNoTracking().Where(x => x.WorkspaceId == workflow.WorkspaceId && (x.Role == "admin" || x.Role == "manager"))
                 .Select(x => x.Id).ToListAsync(ct);
             var notifications = new List<Notification>();
-            await using var transaction = await db.Database.BeginTransactionAsync(ct);
-            foreach (var source in candidates)
+            var executionId = execution.Id;
+            await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
             {
-                if (workflow.Action != "notify" && prior.Any(x => x == prefix + source.Id)) continue;
-                OperationalRecord? created = workflow.Action switch
+                db.ChangeTracker.Clear();
+                notifications.Clear();
+                execution = await db.WorkflowExecutions.SingleAsync(x => x.Id == executionId, ct);
+                if (execution.Status == "succeeded") return;
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+                foreach (var source in candidates)
                 {
-                    "prepare_purchase" => new PurchaseRecord
+                    if (workflow.Action != "notify" && prior.Any(x => x == prefix + source.Id)) continue;
+                    OperationalRecord? created = workflow.Action switch
                     {
-                        WorkspaceId = workflow.WorkspaceId,
-                        Title = "Restock: " + source.Title,
-                        Description = prefix + source.Id,
-                        Quantity = Math.Max(workflow.Threshold * 2 - (source.Quantity ?? 0), 1),
-                        Status = "pending"
-                    },
-                    "create_task" => new TaskRecord
+                        "prepare_purchase" => new PurchaseRecord
+                        {
+                            WorkspaceId = workflow.WorkspaceId,
+                            Title = "Restock: " + source.Title,
+                            Description = prefix + source.Id,
+                            Quantity = Math.Max(workflow.Threshold * 2 - (source.Quantity ?? 0), 1),
+                            Status = "pending"
+                        },
+                        "create_task" => new TaskRecord
+                        {
+                            WorkspaceId = workflow.WorkspaceId,
+                            Title = "Review: " + source.Title,
+                            Description = prefix + source.Id
+                        },
+                        "notify" => null,
+                        _ => throw new InvalidOperationException("Workflow action is not allowed.")
+                    };
+                    if (created is not null)
                     {
-                        WorkspaceId = workflow.WorkspaceId,
-                        Title = "Review: " + source.Title,
-                        Description = prefix + source.Id
-                    },
-                    "notify" => null,
-                    _ => throw new InvalidOperationException("Workflow action is not allowed.")
-                };
-                if (created is not null)
-                {
-                    db.Records.Add(created);
-                    db.AuditEvents.Add(new AuditEvent
-                    {
-                        WorkspaceId = workflow.WorkspaceId,
-                        ActorId = workflow.CreatedBy,
-                        Action = "workflow.record.created",
-                        RecordId = created.Id
-                    });
+                        db.Records.Add(created);
+                        db.AuditEvents.Add(new AuditEvent
+                        {
+                            WorkspaceId = workflow.WorkspaceId,
+                            ActorId = workflow.CreatedBy,
+                            Action = "workflow.record.created",
+                            RecordId = created.Id
+                        });
+                    }
+                    foreach (var recipient in recipients)
+                        notifications.Add(new Notification
+                        {
+                            WorkspaceId = workflow.WorkspaceId,
+                            MemberId = recipient,
+                            AlertKey = $"workflow:{executionId}:{source.Id}:{recipient}",
+                            Title = created is null ? "Operational alert" : "Workflow action prepared",
+                            Body = created is null ? $"{source.Title} matched {workflow.Condition}." : $"{created.Title} was created by {workflow.Title}."
+                        });
                 }
-                foreach (var recipient in recipients)
-                    notifications.Add(new Notification
-                    {
-                        WorkspaceId = workflow.WorkspaceId,
-                        MemberId = recipient,
-                        Title = created is null ? "Operational alert" : "Workflow action prepared",
-                        Body = created is null ? $"{source.Title} matched {workflow.Condition}." : $"{created.Title} was created by {workflow.Title}."
-                    });
-            }
-            db.Notifications.AddRange(notifications);
-            execution.Status = "succeeded"; execution.CompletedAt = DateTime.UtcNow; execution.Error = null;
-            await db.SaveChangesAsync(ct);
-            await transaction.CommitAsync(ct);
+                db.Notifications.AddRange(notifications);
+                execution.Status = "succeeded"; execution.CompletedAt = DateTime.UtcNow; execution.Error = null;
+                await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
+            });
+            notifications = await db.Notifications.AsNoTracking()
+                .Where(x => x.WorkspaceId == workflow.WorkspaceId && x.AlertKey != null && x.AlertKey.StartsWith($"workflow:{executionId}:"))
+                .OrderBy(x => x.Id).ToListAsync(ct);
             foreach (var notification in notifications)
             {
                 try { await hub.Clients.Group($"member:{workflow.WorkspaceId}:{notification.MemberId}").SendAsync("notification", new { notification.Id, notification.Title, notification.Body }, ct); }
@@ -185,7 +197,7 @@ public sealed class WorkflowRetryService(IServiceScopeFactory scopes, ILogger<Wo
         var staleBefore = now.AddMinutes(-15);
         var due = await db.WorkflowExecutions.AsNoTracking().Where(x => x.Attempts < 3 &&
             (x.Status == "failed" && x.NextAttemptAt <= now || x.Status == "running" && x.StartedAt <= staleBefore))
-            .OrderBy(x => x.StartedAt).Take(20).Select(x => new { x.WorkflowId, x.RunKey }).ToListAsync(ct);
+            .OrderBy(x => x.StartedAt).ThenBy(x => x.Id).Take(20).Select(x => new { x.WorkflowId, x.RunKey }).ToListAsync(ct);
         var runner = scope.ServiceProvider.GetRequiredService<WorkflowRunner>();
         foreach (var item in due) await runner.RunAsync(item.WorkflowId, item.RunKey, ct);
     }

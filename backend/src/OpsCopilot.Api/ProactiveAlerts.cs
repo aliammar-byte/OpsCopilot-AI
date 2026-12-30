@@ -13,10 +13,10 @@ public sealed class ProactiveAlerts(OpsDbContext db, IHubContext<NotificationHub
             .Select(x => x.Id).ToListAsync(ct);
         if (members.Count == 0) return 0;
         var low = await db.Records.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.Kind == "product" && x.Quantity <= (x.ReorderLevel ?? 10))
-            .Select(x => new { x.Id, x.Title, x.Quantity }).Take(100).ToListAsync(ct);
+            .OrderBy(x => x.Id).Select(x => new { x.Id, x.Title, x.Quantity }).Take(100).ToListAsync(ct);
         var cutoff = DateTime.UtcNow.AddHours(-48);
         var overdue = await db.Records.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.Status == "pending" && x.CreatedAt < cutoff)
-            .Select(x => new { x.Id, x.Title }).Take(100).ToListAsync(ct);
+            .OrderBy(x => x.Id).Select(x => new { x.Id, x.Title }).Take(100).ToListAsync(ct);
         var existing = await db.Notifications.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.AlertKey != null)
             .Select(x => new { x.MemberId, x.AlertKey }).ToListAsync(ct);
         var known = existing.Select(x => (x.MemberId, x.AlertKey)).ToHashSet();
@@ -89,7 +89,7 @@ public sealed class ProactiveAlertWorker(IServiceScopeFactory scopes, ILogger<Pr
                 await using var scope = scopes.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<OpsDbContext>();
                 var service = scope.ServiceProvider.GetRequiredService<ProactiveAlerts>();
-                var workspaces = await db.Workspaces.AsNoTracking().Select(x => x.Id).Take(1000).ToListAsync(stoppingToken);
+                var workspaces = await db.Workspaces.AsNoTracking().OrderBy(x => x.Id).Select(x => x.Id).Take(1000).ToListAsync(stoppingToken);
                 foreach (var workspace in workspaces) await service.ScanWorkspaceAsync(workspace, stoppingToken);
             }
             catch (Exception error) when (error is not OperationCanceledException) { logger.LogError(error, "Proactive alert scan failed"); }

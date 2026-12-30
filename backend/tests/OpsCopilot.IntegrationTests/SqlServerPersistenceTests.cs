@@ -19,6 +19,26 @@ public sealed class SqlServerPersistenceTests
 {
     [SqlServerFact]
     [Trait("Category", "SqlServer")]
+    public async Task RetryingSqlStrategyRollsBackTransaction()
+    {
+        var connection = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("OPSCOPILOT_TEST_SQL_CONNECTION")!);
+        Assert.True(connection.DataSource.StartsWith("127.0.0.1", StringComparison.Ordinal) || connection.DataSource.StartsWith("localhost", StringComparison.OrdinalIgnoreCase));
+        var options = new DbContextOptionsBuilder<OpsDbContext>().UseSqlServer(connection.ConnectionString, x => x.EnableRetryOnFailure()).Options;
+        await using var db = new OpsDbContext(options);
+        var workspace = new Workspace { Name = "Retry rollback probe" };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            db.Workspaces.Add(workspace);
+            await db.SaveChangesAsync();
+            throw new InvalidOperationException("Rollback probe");
+        }));
+        db.ChangeTracker.Clear();
+        Assert.False(await db.Workspaces.AsNoTracking().AnyAsync(x => x.Id == workspace.Id));
+    }
+
+    [SqlServerFact]
+    [Trait("Category", "SqlServer")]
     public async Task SqlHistoryFeedsForecastAndAnomalyModels()
     {
         var source = Environment.GetEnvironmentVariable("OPSCOPILOT_TEST_SQL_CONNECTION")!;

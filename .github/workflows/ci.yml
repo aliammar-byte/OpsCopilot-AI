@@ -19,7 +19,9 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
-      - run: npx prettier --check "src/**/*.{ts,html,css}" "functions/**/*.ts"
+      - run: npx tsc -p tsconfig.app.json --noEmit && npx tsc -p tsconfig.spec.json --noEmit
+        working-directory: frontend
+      - run: npx prettier --check "src/**/*.{ts,html,css}" "functions/**/*.ts" "e2e/**/*.ts"
         working-directory: frontend
       - run: npx --yes wrangler@4 pages functions build frontend/functions --outdir .tools/pages-functions --project-directory frontend
       - run: npx --yes wrangler@4 deploy --dry-run --outdir ../../.tools/scheduler-build
@@ -53,6 +55,8 @@ jobs:
         working-directory: frontend
       - name: Run browser journeys
         shell: bash
+        env:
+          ASPNETCORE_ENVIRONMENT: Testing
         run: |
           dotnet run --project backend/src/OpsCopilot.Api --configuration Release --no-build --urls http://localhost:5050 > api.log 2>&1 &
           (cd frontend && npm start > ../frontend.log 2>&1) &

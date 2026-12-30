@@ -9,6 +9,8 @@ services:
     envVars:
       - key: ASPNETCORE_URLS
         value: http://0.0.0.0:10000
+      - key: ASPNETCORE_HTTP_PORTS
+        value: ""
       - key: ASPNETCORE_ENVIRONMENT
         value: Production
       - key: Scheduling__Mode

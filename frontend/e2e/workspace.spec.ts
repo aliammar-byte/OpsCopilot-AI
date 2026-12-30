@@ -68,7 +68,7 @@ test('analytics, inventory movement, and administration controls use stored data
   await page.getByRole('spinbutton', { name: 'Reorder level' }).fill('5');
   await page.getByRole('button', { name: 'Add record' }).click();
   await page.getByRole('button', { name: 'Alerts & predictions' }).click();
-  await expect(page.getByText('At reorder limit', { exact: false })).toBeVisible();
+  await expect(page.getByText('At reorder limit', { exact: true })).toBeVisible();
   await page.getByRole('spinbutton', { name: 'Change in units' }).fill('2');
   await page.getByLabel('Reason').selectOption('restock');
   await page.getByRole('button', { name: 'Save movement' }).click();
@@ -301,6 +301,7 @@ test('demo sessions isolate tasks and reject sensitive writes', async ({ browser
     const secondPage = await second.newPage();
     await secondPage.goto('/');
     await secondPage.getByRole('button', { name: 'Explore a one-hour sample workspace' }).click();
+    await expect(secondPage.getByText('Fictional sample data', { exact: false })).toBeVisible();
     await secondPage.getByRole('button', { name: 'Task', exact: true }).click();
     await expect(secondPage.getByText('Private browser demo task')).toHaveCount(0);
   } finally {

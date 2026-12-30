@@ -27,9 +27,9 @@ public static class DemoEndpoints
             {
                 New("department", "Operations", "Synthetic team handling daily logistics."),
                 New("department", "Procurement", "Synthetic purchasing team."),
-                New("employee", "Maya Chen", "Operations lead Â· fictional demo employee."),
-                New("employee", "Elias Brooks", "Procurement manager Â· fictional demo employee."),
-                New("employee", "Leila Hassan", "Finance analyst Â· fictional demo employee."),
+                New("employee", "Maya Chen", "Operations lead · fictional demo employee."),
+                New("employee", "Elias Brooks", "Procurement manager · fictional demo employee."),
+                New("employee", "Leila Hassan", "Finance analyst · fictional demo employee."),
                 New("supplier", "Harbor Paper & Goods", "Fictional supplier; no external integration."),
                 New("product", "A4 printer paper", "Synthetic inventory item.", quantity: 7),
                 New("product", "Packing tape", "Synthetic inventory item.", quantity: 42),
@@ -37,7 +37,7 @@ public static class DemoEndpoints
                 New("purchase", "Restock printer paper", "Synthetic request awaiting human approval.", status: "pending", amount: 240, quantity: 30),
                 New("expense", "Courier service", "Synthetic expense record.", status: "approved", amount: 68),
                 New("expense", "Conference travel", "Synthetic expense awaiting approval.", status: "pending", amount: 420),
-                New("leave", "Annual leave Â· Maya Chen", "Synthetic request.", status: "pending"),
+                New("leave", "Annual leave · Maya Chen", "Synthetic request.", status: "pending"),
                 New("task", "Review warehouse count", "Synthetic operational task.", status: "open"),
                 New("task", "Prepare Q4 supplier review", "Synthetic operational task.", status: "done"),
                 New("policy", "Travel policy", "Synthetic policy: train travel under 500 USD is permitted with manager approval.")
@@ -104,27 +104,31 @@ public sealed class DemoCleanupWorker(IServiceScopeFactory scopes, ILogger<DemoC
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<OpsDbContext>();
         var expired = await db.Workspaces.AsNoTracking().Where(x => x.IsDemo && x.ExpiresAt < DateTime.UtcNow)
-            .Select(x => x.Id).Take(100).ToListAsync(stoppingToken);
+            .OrderBy(x => x.Id).Select(x => x.Id).Take(100).ToListAsync(stoppingToken);
         foreach (var id in expired)
         {
-            await using var transaction = await db.Database.BeginTransactionAsync(stoppingToken);
-            await db.DocumentChunks.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
-            await db.Documents.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
-            await db.ConversationMessages.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
-            await db.Conversations.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
-            await db.AiUsageEvents.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
-            await db.AiDailyQuotas.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
-            await db.AiActionProposals.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
-            await db.WorkflowExecutions.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
-            await db.Workflows.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
-            await db.InventoryMovements.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
-            await db.Notifications.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
-            await db.RefreshTokens.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
-            await db.AuditEvents.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
-            await db.Records.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
-            await db.Members.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
-            await db.Workspaces.Where(x => x.Id == id && x.IsDemo).ExecuteDeleteAsync(stoppingToken);
-            await transaction.CommitAsync(stoppingToken);
+            await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                await using var transaction = await db.Database.BeginTransactionAsync(stoppingToken);
+                if (!await db.Workspaces.AnyAsync(x => x.Id == id && x.IsDemo && x.ExpiresAt < DateTime.UtcNow, stoppingToken)) return;
+                await db.DocumentChunks.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
+                await db.Documents.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
+                await db.ConversationMessages.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
+                await db.Conversations.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
+                await db.AiUsageEvents.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
+                await db.AiDailyQuotas.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
+                await db.AiActionProposals.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
+                await db.WorkflowExecutions.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
+                await db.Workflows.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
+                await db.InventoryMovements.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
+                await db.Notifications.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
+                await db.RefreshTokens.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
+                await db.AuditEvents.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
+                await db.Records.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
+                await db.Members.Where(x => x.WorkspaceId == id).ExecuteDeleteAsync(stoppingToken);
+                await db.Workspaces.Where(x => x.Id == id && x.IsDemo).ExecuteDeleteAsync(stoppingToken);
+                await transaction.CommitAsync(stoppingToken);
+            });
         }
     }
 }

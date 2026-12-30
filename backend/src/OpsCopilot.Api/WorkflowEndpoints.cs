@@ -19,7 +19,7 @@ public static class WorkflowEndpoints
         routes.MapGet("/", async (ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
         {
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
-            return Results.Ok(await db.Workflows.AsNoTracking().Where(x => x.WorkspaceId == workspace).OrderByDescending(x => x.CreatedAt).Take(100).ToListAsync(ct));
+            return Results.Ok(await db.Workflows.AsNoTracking().Where(x => x.WorkspaceId == workspace).OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Take(100).ToListAsync(ct));
         });
         routes.MapPost("/generate", async (WorkflowInstruction input, ClaimsPrincipal user, OpsDbContext db, IChatProvider provider,
             AiQuotaService quota, WorkflowScheduler scheduler, ILogger<Program> logger, CancellationToken ct) =>
@@ -111,7 +111,7 @@ public static class WorkflowEndpoints
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
             if (!await db.Workflows.AnyAsync(x => x.Id == id && x.WorkspaceId == workspace, ct)) return Results.NotFound();
             return Results.Ok(await db.WorkflowExecutions.AsNoTracking().Where(x => x.WorkflowId == id && x.WorkspaceId == workspace)
-                .OrderByDescending(x => x.StartedAt).Take(100).ToListAsync(ct));
+                .OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.Id).Take(100).ToListAsync(ct));
         });
     }
 

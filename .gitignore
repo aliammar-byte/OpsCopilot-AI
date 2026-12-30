@@ -7,6 +7,8 @@
 .env
 .env.azure.local
 .tools/
+frontend/.wrangler/
+backend-qa-errors.txt
 
 # User-specific files
 *.rsuser

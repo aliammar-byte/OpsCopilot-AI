@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -36,6 +37,8 @@ builder.Services.AddHttpClient<IVectorIndex, VectorIndex>((services, client) =>
         client.DefaultRequestHeaders.Add("api-key", key);
 });
 builder.Services.AddSignalR();
+builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(
+    builder.Configuration["DataProtection:KeyPath"] ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".aspnet", "DataProtection-Keys")));
 builder.Services.AddQuartz();
 var externalScheduling = builder.Configuration["Scheduling:Mode"] == "external";
 if (!externalScheduling) builder.Services.AddQuartzHostedService(options => options.WaitForJobsToComplete = true);
@@ -106,11 +109,11 @@ builder.Services.AddRateLimiter(options =>
         { PermitLimit = builder.Environment.IsEnvironment("Testing") ? 1000 : 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("demo", context => RateLimitPartition.GetFixedWindowLimiter(
         RateLimitClient(context, proxyKey), _ => new FixedWindowRateLimiterOptions
-        { PermitLimit = 3, Window = TimeSpan.FromHours(1), QueueLimit = 0 }));
+        { PermitLimit = builder.Environment.IsEnvironment("Testing") ? 1000 : 3, Window = TimeSpan.FromHours(1), QueueLimit = 0 }));
 });
 builder.Services.AddCors(options => options.AddPolicy("web", policy => policy.WithOrigins(builder.Configuration["Web:Origin"] ?? "http://localhost:4200").AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 var app = builder.Build();
-app.UseExceptionHandler(); app.UseHttpsRedirection(); app.UseCors("web"); app.UseRateLimiter(); app.UseAuthentication(); app.UseAuthorization();
+app.UseExceptionHandler(); app.UseCors("web"); app.UseRateLimiter(); app.UseAuthentication(); app.UseAuthorization();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapExternalScheduler();
@@ -160,12 +163,19 @@ app.MapPost("/api/auth/refresh", async (HttpContext context, OpsDbContext db, Ca
     if (member is null) return Results.Unauthorized();
     var replacement = AuthTokens.NewRefreshToken();
     var replacementHash = AuthTokens.Hash(replacement);
-    await using var transaction = await db.Database.BeginTransactionAsync(ct);
-    var claimed = await db.RefreshTokens.Where(x => x.Id == stored.Id && x.RevokedAt == null)
-        .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, DateTime.UtcNow).SetProperty(x => x.ReplacedByHash, replacementHash), ct);
-    if (claimed == 0) return Results.Unauthorized();
-    db.RefreshTokens.Add(new RefreshToken { MemberId = member.Id, WorkspaceId = member.WorkspaceId, Hash = replacementHash, ExpiresAt = DateTime.UtcNow.AddDays(7) });
-    await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
+    var rotated = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+    {
+        db.ChangeTracker.Clear();
+        if (await db.RefreshTokens.AsNoTracking().AnyAsync(x => x.Hash == replacementHash && x.MemberId == member.Id, ct)) return true;
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var claimed = await db.RefreshTokens.Where(x => x.Id == stored.Id && x.RevokedAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, DateTime.UtcNow).SetProperty(x => x.ReplacedByHash, replacementHash), ct);
+        if (claimed == 0) return false;
+        db.RefreshTokens.Add(new RefreshToken { MemberId = member.Id, WorkspaceId = member.WorkspaceId, Hash = replacementHash, ExpiresAt = DateTime.UtcNow.AddDays(7) });
+        await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
+        return true;
+    });
+    if (!rotated) return Results.Unauthorized();
     AuthTokens.SetCookie(context.Response, replacement, !app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"));
     return Results.Ok(new { accessToken = AuthTokens.Access(member, signingKey), member.Name, member.Role, member.WorkspaceId });
 }).RequireRateLimiting("auth");
@@ -280,21 +290,31 @@ api.MapPost("/approvals/{id:guid}/{decision}", async (Guid id, string decision, 
     if (!user.IsInRole("admin") && !user.IsInRole("manager")) return Results.Forbid();
     if (decision is not ("approved" or "rejected")) return Results.BadRequest(new { error = "Invalid decision." });
     var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
-    await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
-    var record = await db.Records.SingleOrDefaultAsync(x => x.Id == id && x.WorkspaceId == workspace && x.Status == "pending" &&
-        (x.Kind == "leave" || x.Kind == "purchase" || x.Kind == "expense"), ct);
-    if (record is null) return Results.NotFound();
-    if (decision == "approved" && record.Kind == "leave" && record.StartOn is not null && record.EndOn is not null &&
-        (record.RelatedRecordId is not null || record.OwnerId is not null))
+    var auditId = Guid.NewGuid();
+    return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
     {
-        var overlaps = await db.Records.AnyAsync(x => x.Id != id && x.WorkspaceId == workspace && x.Kind == "leave" &&
-            x.Status == "approved" && x.StartOn <= record.EndOn && x.EndOn >= record.StartOn &&
-            (record.RelatedRecordId != null ? x.RelatedRecordId == record.RelatedRecordId : x.RelatedRecordId == null && x.OwnerId == record.OwnerId), ct);
-        if (overlaps) return Results.Conflict(new { error = "An approved leave request already overlaps these dates." });
-    }
-    record.Status = decision; record.UpdatedAt = DateTime.UtcNow;
-    db.AuditEvents.Add(new AuditEvent { WorkspaceId = workspace, ActorId = Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!), Action = $"record.{decision}", RecordId = id });
-    await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); return Results.Ok(record);
+        db.ChangeTracker.Clear();
+        if (await db.AuditEvents.AsNoTracking().AnyAsync(x => x.Id == auditId && x.WorkspaceId == workspace, ct))
+        {
+            var committed = await db.Records.AsNoTracking().SingleAsync(x => x.Id == id && x.WorkspaceId == workspace, ct);
+            return (IResult)Results.Ok(committed);
+        }
+        await using var transaction = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+        var record = await db.Records.SingleOrDefaultAsync(x => x.Id == id && x.WorkspaceId == workspace && x.Status == "pending" &&
+            (x.Kind == "leave" || x.Kind == "purchase" || x.Kind == "expense"), ct);
+        if (record is null) return Results.NotFound();
+        if (decision == "approved" && record.Kind == "leave" && record.StartOn is not null && record.EndOn is not null &&
+            (record.RelatedRecordId is not null || record.OwnerId is not null))
+        {
+            var overlaps = await db.Records.AnyAsync(x => x.Id != id && x.WorkspaceId == workspace && x.Kind == "leave" &&
+                x.Status == "approved" && x.StartOn <= record.EndOn && x.EndOn >= record.StartOn &&
+                (record.RelatedRecordId != null ? x.RelatedRecordId == record.RelatedRecordId : x.RelatedRecordId == null && x.OwnerId == record.OwnerId), ct);
+            if (overlaps) return Results.Conflict(new { error = "An approved leave request already overlaps these dates." });
+        }
+        record.Status = decision; record.UpdatedAt = DateTime.UtcNow;
+        db.AuditEvents.Add(new AuditEvent { Id = auditId, WorkspaceId = workspace, ActorId = Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!), Action = $"record.{decision}", RecordId = id });
+        await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); return Results.Ok(record);
+    });
 });
 api.MapGet("/approvals", async (ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
 {
@@ -302,7 +322,7 @@ api.MapGet("/approvals", async (ClaimsPrincipal user, OpsDbContext db, Cancellat
     var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
     return Results.Ok(await db.Records.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.Status == "pending" &&
         (x.Kind == "leave" || x.Kind == "purchase" || x.Kind == "expense"))
-        .OrderBy(x => x.CreatedAt).Take(100).ToListAsync(ct));
+        .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).Take(100).ToListAsync(ct));
 });
 api.MapGet("/dashboard", async (ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
 {

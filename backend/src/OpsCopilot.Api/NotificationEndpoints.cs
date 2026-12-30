@@ -14,7 +14,7 @@ public static class NotificationEndpoints
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
             var member = Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
             return Results.Ok(await db.Notifications.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.MemberId == member)
-                .OrderByDescending(x => x.CreatedAt).Take(100).ToListAsync(ct));
+                .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Take(100).ToListAsync(ct));
         });
         api.MapPost("/notifications/{id:guid}/read", async (Guid id, ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
         {

@@ -316,21 +316,53 @@
               </div>
             }
           } @else if (selected() === 'copilot') {
-            <app-ai-studio />
+            @defer {
+              <app-ai-studio />
+            } @placeholder {
+              <p role="status">Loading Copilot…</p>
+            }
           } @else if (selected() === 'knowledge') {
-            <app-document-center />
+            @defer {
+              <app-document-center />
+            } @placeholder {
+              <p role="status">Loading knowledge base…</p>
+            }
           } @else if (selected() === 'workflows') {
-            <app-workflow-center />
+            @defer {
+              <app-workflow-center />
+            } @placeholder {
+              <p role="status">Loading workflows…</p>
+            }
           } @else if (selected() === 'approvals') {
-            <app-approvals-page />
+            @defer {
+              <app-approvals-page />
+            } @placeholder {
+              <p role="status">Loading approvals…</p>
+            }
           } @else if (selected() === 'reports') {
-            <app-reports-page />
+            @defer {
+              <app-reports-page />
+            } @placeholder {
+              <p role="status">Loading reports…</p>
+            }
           } @else if (selected() === 'analytics') {
-            <app-analytics-page />
+            @defer {
+              <app-analytics-page />
+            } @placeholder {
+              <p role="status">Loading analytics…</p>
+            }
           } @else if (selected() === 'notifications') {
-            <app-notifications-page />
+            @defer {
+              <app-notifications-page />
+            } @placeholder {
+              <p role="status">Loading notifications…</p>
+            }
           } @else if (selected() === 'admin') {
-            <app-admin-page />
+            @defer {
+              <app-admin-page />
+            } @placeholder {
+              <p role="status">Loading administration…</p>
+            }
           } @else {
             <div class="page-head">
               <div>
@@ -532,12 +564,23 @@
                 </div>
               } @else {
                 <div class="record-list">
-                  <div class="record-column-head" aria-hidden="true"><span>Record details</span><span>Metrics</span><span>Status &amp; actions</span></div>
+                  <div class="record-column-head" aria-hidden="true">
+                    <span>Record details</span><span>Metrics</span><span>Status &amp; actions</span>
+                  </div>
                   @for (record of records(); track record.id) {
                     <article class="record">
                       <div class="record-info">
-                        <div class="record-identity"><span class="record-symbol" [attr.data-icon]="selected()" aria-hidden="true"></span><div><h3>{{ record.title }}</h3>
-                        <p>{{ (record.description || 'No description').replaceAll('Â·', '·') }}</p></div></div>
+                        <div class="record-identity">
+                          <span
+                            class="record-symbol"
+                            [attr.data-icon]="selected()"
+                            aria-hidden="true"
+                          ></span>
+                          <div>
+                            <h3>{{ record.title }}</h3>
+                            <p>{{ record.description || 'No description' }}</p>
+                          </div>
+                        </div>
                         @if (record.code) {
                           <p>Code: {{ record.code }}</p>
                         }
@@ -594,7 +637,7 @@
                         @if (record.reorderLevel !== null) {
                           <span>Reorder at {{ record.reorderLevel }}</span>
                         }
-                        </div>
+                      </div>
                       <div class="record-meta">
                         <span class="badge" [attr.data-status]="record.status">{{
                           record.status.replaceAll('_', ' ')

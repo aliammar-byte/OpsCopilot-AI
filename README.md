@@ -89,12 +89,14 @@ docker compose --profile app up -d api
 ```
 
 The container publishes `http://localhost:5050` and connects to the Compose services. Local Ollama must be reachable at `Ai__Ollama__ContainerBaseUrl` from inside the container.
+Compose persists Data Protection keys in the `api_keys` volume across API container recreation. Kestrel serves HTTP inside the container; public HTTPS and HTTP redirects are handled by the Render and Cloudflare edges.
 
 ## Configuration
 
 | Variable | Purpose | Required |
 | --- | --- | --- |
 | `MSSQL_SA_PASSWORD` | Compose SQL Server password | Local Compose |
+| `ASPNETCORE_ENVIRONMENT` | API environment; `Testing` raises the demo-start limit only for browser test runs | No; Production default in Compose |
 | `MSSQL_PID` | SQL Server edition; `Developer` for local testing, `Express` for an eligible small production database | No; Developer default |
 | `ConnectionStrings__Database` | SQL Server connection string | Yes |
 | `AZURE_SQL_ADMIN_CONNECTION_STRING` | Ignored local Azure migration secret; never supplied to the API | Azure migrations only |
@@ -114,6 +116,7 @@ The container publishes `http://localhost:5050` and connects to the Compose serv
 | `Documents__QdrantApiKey` | Qdrant API key for secured hosted instances | Hosted Qdrant |
 | `Documents__TikaUrl` | Tika endpoint | PDF/DOCX ingestion |
 | `Cache__Redis` | Redis connection for workspace cache | No; in-memory fallback |
+| `DataProtection__KeyPath` | Container key-ring directory; Compose mounts a persistent local volume | No; defaults to the app user's profile |
 | `Documents__Extractor` | `tika` locally or `native` for PDF/DOCX extraction without Tika | No; Tika default |
 | `Scheduling__Mode` | `local` Quartz timers or `external` authenticated ticks | No; local default |
 | `Scheduler__Key` | Secret for external scheduler requests, at least 32 bytes | External mode |
@@ -140,10 +143,10 @@ dotnet test backend/OpsCopilot.slnx --configuration Release --no-build
 cd frontend
 npm ci
 npm run build
-npx prettier --check "src/**/*.{ts,html,css}"
+npx prettier --check "src/**/*.{ts,html,css}" "functions/**/*.ts" "e2e/**/*.ts"
 ```
 
-With the API, Angular dev server, and local services running, run `npm run test:e2e` in `frontend`. To run the live AI browser journey with Ollama or the Cloudflare override, SQL Server, Qdrant, and Tika configured, run `$env:OPSCOPILOT_LIVE_AI='1'; npx playwright test e2e/live-ai.spec.ts` in `frontend`. API integration tests use isolated SQLite fixtures. To run the real SQL Server migration and persistence test, set `OPSCOPILOT_TEST_SQL_CONNECTION` to the configured SQL Server connection string and run `dotnet test backend/tests/OpsCopilot.IntegrationTests/OpsCopilot.IntegrationTests.csproj --configuration Release --filter Category=SqlServer`. It creates and removes its own uniquely named test database. Live Ollama and Cloudflare action, approval and cited RAG paths passed against local SQL Server and Qdrant.
+With the API, Angular dev server, and local services running, run `npm run test:e2e` in `frontend`. For repeated local browser runs, set `$env:ASPNETCORE_ENVIRONMENT='Testing'` before `docker compose --profile app up -d --force-recreate api`; the production three-starts-per-hour demo limit remains the default. For all 13 browser journeys with local Ollama, run `$env:OPSCOPILOT_LIVE_AI='1'; npm run test:e2e` in `frontend`. API integration tests use isolated SQLite fixtures. To run real SQL Server migration, transaction retry and persistence tests, set `OPSCOPILOT_TEST_SQL_CONNECTION` to a **local** SQL Server connection string and run `dotnet test backend/tests/OpsCopilot.IntegrationTests/OpsCopilot.IntegrationTests.csproj --configuration Release --filter Category=SqlServer`. These tests create and remove uniquely named scratch databases; they reject non-local SQL hosts. Live Ollama and Cloudflare action, approval and cited RAG paths passed against local SQL Server and Qdrant. See [the dependency audit](docs/dependency-audit.md) for build-tool advisories.
 
 ## Deployment
 

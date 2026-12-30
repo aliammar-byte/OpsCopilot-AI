@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-co
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .
+RUN mkdir -p /home/app/.aspnet/DataProtection-Keys && chown -R $APP_UID:$APP_UID /home/app/.aspnet
 USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "OpsCopilot.Api.dll"]

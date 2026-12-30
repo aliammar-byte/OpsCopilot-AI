@@ -26,24 +26,35 @@ public static class AnalyticsEndpoints
                 return Results.BadRequest(new { error = "Invalid movement." });
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
             var member = Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
-            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            var product = await db.Records.SingleOrDefaultAsync(x => x.Id == id && x.WorkspaceId == workspace && x.Kind == "product", ct);
-            if (product is null) return Results.NotFound();
-            var next = (long)(product.Quantity ?? 0) + input.Delta;
-            if (next is < 0 or > 100000000) return Results.Conflict(new { error = "Movement would create an invalid stock quantity." });
-            product.Quantity = (int)next; product.UpdatedAt = DateTime.UtcNow;
-            var movement = new InventoryMovement { WorkspaceId = workspace, ProductId = id, ActorId = member, Delta = input.Delta, Reason = input.Reason };
-            db.InventoryMovements.Add(movement);
-            db.AuditEvents.Add(new AuditEvent { WorkspaceId = workspace, ActorId = member, Action = "inventory.moved", RecordId = id });
-            await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
-            return Results.Created($"/api/inventory/{id}/movements/{movement.Id}", new { movement.Id, product.Quantity });
+            var movementId = Guid.NewGuid();
+            return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                db.ChangeTracker.Clear();
+                var existing = await db.InventoryMovements.AsNoTracking().SingleOrDefaultAsync(x => x.Id == movementId && x.WorkspaceId == workspace, ct);
+                if (existing is not null)
+                {
+                    var quantity = await db.Records.AsNoTracking().Where(x => x.Id == id && x.WorkspaceId == workspace).Select(x => x.Quantity).SingleAsync(ct);
+                    return (IResult)Results.Created($"/api/inventory/{id}/movements/{movementId}", new { Id = movementId, Quantity = quantity });
+                }
+                await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+                var product = await db.Records.SingleOrDefaultAsync(x => x.Id == id && x.WorkspaceId == workspace && x.Kind == "product", ct);
+                if (product is null) return Results.NotFound();
+                var next = (long)(product.Quantity ?? 0) + input.Delta;
+                if (next is < 0 or > 100000000) return Results.Conflict(new { error = "Movement would create an invalid stock quantity." });
+                product.Quantity = (int)next; product.UpdatedAt = DateTime.UtcNow;
+                var movement = new InventoryMovement { Id = movementId, WorkspaceId = workspace, ProductId = id, ActorId = member, Delta = input.Delta, Reason = input.Reason };
+                db.InventoryMovements.Add(movement);
+                db.AuditEvents.Add(new AuditEvent { WorkspaceId = workspace, ActorId = member, Action = "inventory.moved", RecordId = id });
+                await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct);
+                return Results.Created($"/api/inventory/{id}/movements/{movement.Id}", new { movement.Id, product.Quantity });
+            });
         });
         api.MapGet("/inventory/{id:guid}/movements", async (Guid id, ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
         {
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
             if (!await db.Records.AnyAsync(x => x.Id == id && x.WorkspaceId == workspace && x.Kind == "product", ct)) return Results.NotFound();
             return Results.Ok(await db.InventoryMovements.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.ProductId == id)
-                .OrderByDescending(x => x.CreatedAt).Take(100).ToListAsync(ct));
+                .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Take(100).ToListAsync(ct));
         });
         api.MapGet("/analytics/inventory/{id:guid}/forecast", async (Guid id, ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
         {
@@ -62,7 +73,7 @@ public static class AnalyticsEndpoints
         api.MapGet("/analytics/expenses/anomalies", async (ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
         {
             var expenses = await RecordVisibility.Query(db, user).Where(x => x.Kind == "expense" && x.Status == "approved" && x.Amount != null)
-                .OrderBy(x => x.CreatedAt).Take(500).Select(x => new { x.Id, x.Title, x.Amount, x.CreatedAt }).ToListAsync(ct);
+                .OrderBy(x => x.CreatedAt).ThenBy(x => x.Id).Take(500).Select(x => new { x.Id, x.Title, x.Amount, x.CreatedAt }).ToListAsync(ct);
             if (expenses.Count < 30) return Results.Ok(new { available = false, reason = "At least 30 approved expenses are required." });
             var spikes = PredictiveModels.ExpenseSpikes(expenses.Select(x => (float)x.Amount!.Value).ToArray());
             return Results.Ok(new
@@ -78,9 +89,9 @@ public static class AnalyticsEndpoints
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
             var cutoff = DateTime.UtcNow.AddHours(-48);
             var lowStock = await db.Records.AsNoTracking().Where(x => x.WorkspaceId == workspace && x.Kind == "product" && x.Quantity <= (x.ReorderLevel ?? 10))
-                .Select(x => new { x.Id, x.Title, x.Quantity }).Take(100).ToListAsync(ct);
+                .OrderBy(x => x.Id).Select(x => new { x.Id, x.Title, x.Quantity }).Take(100).ToListAsync(ct);
             var overdue = await RecordVisibility.Query(db, user).Where(x => x.Status == "pending" && x.CreatedAt < cutoff)
-                .Select(x => new { x.Id, x.Title, x.Kind, x.CreatedAt }).Take(100).ToListAsync(ct);
+                .OrderBy(x => x.Id).Select(x => new { x.Id, x.Title, x.Kind, x.CreatedAt }).Take(100).ToListAsync(ct);
             return Results.Ok(new { lowStock, overdueApprovals = overdue, lowStockCount = lowStock.Count, overdueCount = overdue.Count });
         });
     }

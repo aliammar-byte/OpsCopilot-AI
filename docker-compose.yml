@@ -31,8 +31,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     environment:
-      ASPNETCORE_URLS: http://+:8080
-      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
       ConnectionStrings__Database: "Server=sqlserver,1433;Database=OpsCopilot;User Id=sa;Password=${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD};TrustServerCertificate=True"
       Jwt__SigningKey: ${Jwt__SigningKey:?Set Jwt__SigningKey}
       Web__Origin: ${Web__Origin:-http://localhost:4200}
@@ -43,6 +43,9 @@ services:
       Documents__QdrantUrl: http://qdrant:6333
       Documents__TikaUrl: http://tika:9998
       Cache__Redis: redis:6379
+      DataProtection__KeyPath: /home/app/.aspnet/DataProtection-Keys
+    volumes:
+      - api_keys:/home/app/.aspnet/DataProtection-Keys
     ports:
       - "127.0.0.1:5050:8080"
     depends_on:
@@ -53,3 +56,4 @@ services:
 volumes:
   sql_data:
   qdrant_data:
+  api_keys:

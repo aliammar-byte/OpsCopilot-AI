@@ -31,7 +31,7 @@ public static class ReportEndpoints
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
             var query = db.Records.AsNoTracking().Where(x => x.WorkspaceId == workspace);
             if (kind is not null) query = query.Where(x => x.Kind == kind.ToLowerInvariant());
-            var records = await query.OrderByDescending(x => x.CreatedAt).Take(5000).ToListAsync(ct);
+            var records = await query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Take(5000).ToListAsync(ct);
             var stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
             return format == "xlsx"
                 ? Results.File(ReportFiles.Excel(records), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"operations-{stamp}.xlsx")
