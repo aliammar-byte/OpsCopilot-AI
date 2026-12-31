@@ -33,8 +33,9 @@ test('major views expose named controls and fit a mobile viewport', async ({ pag
     'Notifications',
     'Administration',
   ];
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' });
   for (const name of views) {
-    await page.getByRole('button', { name, exact: name !== 'Overview' }).click({ timeout: 5_000 });
+    await navigation.getByRole('button', { name, exact: true }).click({ timeout: 5_000 });
     const unnamed = await page.evaluate(() =>
       [...document.querySelectorAll('button, input, select, textarea, a[href]')]
         .filter((element) => element.getClientRects().length > 0)
@@ -64,7 +65,7 @@ test('major views expose named controls and fit a mobile viewport', async ({ pag
     'Administration',
   ]) {
     await page.getByRole('button', { name: 'Toggle navigation' }).click();
-    await page.getByRole('button', { name, exact: name !== 'Overview' }).click({ timeout: 5_000 });
+    await navigation.getByRole('button', { name, exact: true }).click({ timeout: 5_000 });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       `Horizontal overflow in ${name}`,

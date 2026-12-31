@@ -96,6 +96,7 @@ export class App {
   readonly notice = signal('');
   readonly dark = signal(localStorage.getItem('ops-theme') === 'dark');
   readonly demoStarting = signal(false);
+  readonly authSlow = signal(false);
   readonly failure = signal<ApiFailure | null>(null);
   readonly authTouched = signal<Record<string, boolean>>({});
   readonly recordTouched = signal<Record<string, boolean>>({});
@@ -137,10 +138,32 @@ export class App {
   editingStatus = 'open';
   private readonly base = '';
   private navigation = new Subscription();
+  private authWaitTimer?: ReturnType<typeof setTimeout>;
 
   toggleTheme(): void {
     this.dark.update((value) => !value);
     localStorage.setItem('ops-theme', this.dark() ? 'dark' : 'light');
+  }
+  goHome(): void {
+    if (this.token()) {
+      this.select('dashboard');
+      return;
+    }
+    this.mode = 'login';
+    this.authSubmitted = false;
+    this.authTouched.set({});
+    this.failure.set(null);
+    this.error.set('');
+    this.notice.set('');
+  }
+  private beginAuthWait(): void {
+    this.endAuthWait();
+    this.authWaitTimer = setTimeout(() => this.authSlow.set(true), 3000);
+  }
+  private endAuthWait(): void {
+    if (this.authWaitTimer) clearTimeout(this.authWaitTimer);
+    this.authWaitTimer = undefined;
+    this.authSlow.set(false);
   }
   pageTitle(): string {
     const selected = this.selected();
@@ -217,6 +240,7 @@ export class App {
     return new HttpHeaders({ Authorization: `Bearer ${this.token()}` });
   }
   private fail(error: unknown): void {
+    this.endAuthWait();
     this.loading.set(false);
     const failure = parseApiError(error);
     this.failure.set(failure);
@@ -224,7 +248,13 @@ export class App {
     const first = Object.keys(failure.fields).find((field) =>
       document.getElementById(`${prefix}-${field}`),
     );
-    this.error.set(first ? 'Please correct the highlighted fields.' : failure.message);
+    this.error.set(
+      first
+        ? 'Please correct the highlighted fields.'
+        : !this.token() && failure.retryable
+          ? `${failure.message} The free hosted service may be waking up. Please try again.`
+          : failure.message,
+    );
     if (first) queueMicrotask(() => document.getElementById(`${prefix}-${first}`)?.focus());
   }
   touchAuth(field: string): void {
@@ -320,16 +350,22 @@ export class App {
       return;
     }
     this.loading.set(true);
+    this.beginAuthWait();
     if (this.mode === 'register') {
       this.http
-        .post(`${this.base}/api/auth/register`, {
-          workspaceName: this.workspaceName,
-          name: this.fullName,
-          email: this.email,
-          password: this.password,
-        })
+        .post(
+          `${this.base}/api/auth/register`,
+          {
+            workspaceName: this.workspaceName,
+            name: this.fullName,
+            email: this.email,
+            password: this.password,
+          },
+          { timeout: 180_000 },
+        )
         .subscribe({
           next: () => {
+            this.endAuthWait();
             this.mode = 'login';
             this.authSubmitted = false;
             this.authTouched.set({});
@@ -348,10 +384,11 @@ export class App {
           email: this.email,
           password: this.password,
         },
-        { withCredentials: true },
+        { withCredentials: true, timeout: 180_000 },
       )
       .subscribe({
         next: (response) => {
+          this.endAuthWait();
           this.token.set(response.accessToken);
           this.name.set(response.name);
           this.role.set(response.role);

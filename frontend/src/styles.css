@@ -152,6 +152,13 @@ body {
   font-weight: 650;
   color: var(--text);
 }
+.app label:has(> .required-mark) {
+  display: block;
+}
+.app label:has(> .required-mark) > :is(input, select, textarea) {
+  display: block;
+  margin-top: 0.4rem;
+}
 .app input:not([type='checkbox']),
 .app select,
 .app textarea {
@@ -233,6 +240,14 @@ body {
 .app button[mat-flat-button]:hover:not(:disabled) {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
+  transform: translateY(-1px);
+}
+.app .primary,
+.app button[mat-flat-button] {
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.16s ease;
 }
 .app .secondary:hover:not(:disabled),
 .app .record-meta button:hover:not(:disabled),
@@ -277,6 +292,8 @@ body {
 }
 .app .required-mark {
   color: var(--danger);
+  display: inline;
+  white-space: nowrap;
 }
 .app [aria-invalid='true'] {
   border-color: var(--danger);
@@ -355,6 +372,22 @@ body {
   font-weight: 750;
   color: #fff;
   padding: 0 7px 20px;
+}
+.app .brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  text-align: left;
+  min-width: 0;
+}
+.app .brand-link:hover {
+  opacity: 0.85;
 }
 .app .brand b,
 .app .auth-brand b {
@@ -859,19 +892,22 @@ body {
   letter-spacing: -0.045em;
 }
 .app .auth-card form {
-  margin-top: 26px;
+  margin-top: 22px;
   display: grid;
-  gap: 6px;
+  gap: 7px;
+}
+.app .auth-card form > label:not(:first-child) {
+  margin-top: 6px;
 }
 .app .auth-card input {
   min-height: 47px;
-  margin-bottom: 7px;
+  margin-bottom: 0;
 }
 .app .auth-card .password-toggle {
-  margin: 0 0 5px auto;
+  margin: 1px 0 0 auto;
 }
 .app .auth-card .primary {
-  margin-top: 3px;
+  margin-top: 8px;
   min-height: 46px;
   width: 100%;
 }
@@ -917,6 +953,9 @@ body {
 }
 .app .auth-card .loading-note {
   margin-top: 12px;
+}
+.app .auth-wait {
+  margin-top: 5px !important;
 }
 
 /* Records and common module surfaces */
@@ -1420,14 +1459,26 @@ body {
   background: var(--surface);
 }
 .app .chat-composer form {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: end;
 }
+.app .chat-composer form > label {
+  grid-column: 1 / -1;
+}
 .app .chat-composer textarea {
+  grid-column: 1;
+  grid-row: 2;
   min-height: 48px;
-  flex: 1;
   max-height: 160px;
+}
+.app .chat-composer form > button {
+  grid-column: 2;
+  grid-row: 2;
+}
+.app .chat-composer form > .field-error {
+  grid-column: 1 / -1;
 }
 .app .chat-composer .muted {
   margin-top: 7px;
@@ -1435,6 +1486,25 @@ body {
 }
 .app .action-panel {
   padding: 20px;
+}
+.app .action-panel form {
+  display: grid;
+  grid-template-areas: 'label label' 'input submit' 'error error';
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.app .action-panel form > label {
+  grid-area: label;
+}
+.app .action-panel form > input {
+  grid-area: input;
+}
+.app .action-panel form > button {
+  grid-area: submit;
+}
+.app .action-panel form > .field-error {
+  grid-area: error;
 }
 .app .proposal {
   background: var(--surface-subtle);
@@ -1638,16 +1708,23 @@ body {
     padding: 12px;
   }
   .app .chat-composer form {
-    flex-wrap: nowrap;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .app .chat-composer textarea {
-    flex: 1 1 auto;
+    width: 100%;
   }
   .app .chat-composer button {
     padding-inline: 11px;
   }
   .app .panel form.flex:not(.chat-form) button {
     flex-grow: 1;
+  }
+  .app .action-panel form {
+    grid-template-areas: 'label' 'input' 'error' 'submit';
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app .action-panel form > button {
+    width: 100%;
   }
   .app .workflow-chain {
     gap: 4px;

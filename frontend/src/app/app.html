@@ -2,9 +2,15 @@
   @if (!token()) {
     <main class="auth-shell">
       <section class="hero">
-        <div class="auth-brand">
+        <button
+          class="auth-brand brand-link"
+          type="button"
+          (click)="goHome()"
+          [disabled]="loading()"
+          aria-label="OpsCopilot AI home"
+        >
           <span class="mark">OC</span><span>OpsCopilot <b>AI</b></span>
-        </div>
+        </button>
         <div class="hero-content">
           <p class="eyebrow">AI-powered business operations</p>
           <h1>One workspace.<br />Every operation.</h1>
@@ -168,6 +174,18 @@
             <button class="primary" type="submit" [disabled]="loading()">
               {{ loading() ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create workspace' }}
             </button>
+            @if (loading() && !demoStarting()) {
+              <p class="loading-note auth-wait" role="status" aria-live="polite">
+                <span class="spinner" aria-hidden="true"></span>
+                {{
+                  authSlow()
+                    ? 'The free hosted service may be waking up. This can take a moment.'
+                    : mode === 'login'
+                      ? 'Signing in securely…'
+                      : 'Creating your workspace…'
+                }}
+              </p>
+            }
           </form>
           <button class="text-button" [disabled]="loading()" (click)="switchAuthMode()">
             {{
@@ -199,7 +217,14 @@
     <div class="shell">
       <aside class="sidebar">
         <div class="brand">
-          <span class="mark small">OC</span><span>OpsCopilot <b>AI</b></span>
+          <button
+            class="brand-link"
+            type="button"
+            (click)="goHome()"
+            aria-label="OpsCopilot AI overview"
+          >
+            <span class="mark small">OC</span><span>OpsCopilot <b>AI</b></span>
+          </button>
           <button
             class="mobile-toggle"
             (click)="mobileMenu.set(!mobileMenu())"
