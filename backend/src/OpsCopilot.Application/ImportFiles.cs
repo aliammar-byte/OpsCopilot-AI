@@ -73,7 +73,7 @@ public static class ImportFiles
                 }
                 else data[pair.Key] = pair.Value;
             }
-            return new Row(index + 1, values["kind"], values["externalId"], data.Deserialize<CreateRecord>(Options)!, values.GetValueOrDefault("relatedExternalId"));
+            return new Row(index + 1, values["kind"], values["externalId"], data.Deserialize<CreateRecord>(Options)!, string.IsNullOrWhiteSpace(values.GetValueOrDefault("relatedExternalId")) ? null : values["relatedExternalId"]);
         }).ToArray();
     }
 

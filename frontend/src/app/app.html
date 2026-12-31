@@ -254,9 +254,19 @@
               ><span>{{ kind[0].toUpperCase() + kind.slice(1) }}</span>
             </button>
           }
+          @if (!isDemo()) {
+            <p class="nav-heading">DATA</p>
+            <button
+              [class.active]="selected() === 'imports'"
+              [attr.aria-current]="selected() === 'imports' ? 'page' : null"
+              (click)="select('imports')"
+            >
+              <span data-icon="document" aria-hidden="true"></span><span>Workspace import</span>
+            </button>
+          }
           <p class="nav-heading">INTELLIGENCE</p>
           @for (page of pages; track page.id) {
-            @if (page.id !== 'admin' || role() === 'admin') {
+            @if (page.id !== 'imports' && (page.id !== 'admin' || role() === 'admin')) {
               @if (
                 (page.id !== 'workflows' && page.id !== 'approvals' && page.id !== 'reports') ||
                 role() === 'admin' ||
@@ -453,6 +463,19 @@
             } @placeholder {
               <p role="status">Loading notifications…</p>
             }
+          } @else if (selected() === 'imports') {
+            <div class="page-head">
+              <div>
+                <h1>Workspace import</h1>
+                <p class="muted">
+                  Import multiple operational modules together with their relationships. Only
+                  modules allowed by your role can be created.
+                </p>
+              </div>
+            </div>
+            @defer {
+              <app-import-center kind="workspace" />
+            }
           } @else if (selected() === 'admin') {
             @defer {
               <app-admin-page />
@@ -467,8 +490,10 @@
               </div>
             </div>
             @if (canCreateKind()) {
-              @defer {
-                <app-import-center [kind]="selected()" (finished)="select(selected())" />
+              @for (importKind of [selected()]; track importKind) {
+                @defer {
+                  <app-import-center [kind]="importKind" (finished)="select(selected())" />
+                }
               }
               <section class="panel create-panel">
                 <h2>{{ editingId ? 'Edit' : 'Add' }} {{ selected() }}</h2>

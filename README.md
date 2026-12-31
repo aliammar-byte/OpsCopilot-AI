@@ -188,3 +188,5 @@ Copyright 2026 Ali Ammar. No redistribution license has been granted.
 ### Bulk data import and company REST integration
 
 Operational module pages offer CSV/JSON v1 templates, preview, imports in batches of 50, progress and result downloads. Source IDs provide durable replay protection; updates remain explicit normal edit operations. Mixed files support source-ID relationships. Administration explains dedicated company API connections. See [the format, limits, fields and client example](docs/imports.md).
+
+Module import panels accept only their respective record types. **Workspace import** is a separate navigation page for mixed files. Large fictional CSV/JSON datasets (1,000 rows per type and 1,000 linked workspace rows) and a ZIP are downloadable from these panels. See [sample instructions](frontend/public/import-samples/v1/README.md).

@@ -18,7 +18,12 @@ for (const mobile of [false, true]) {
     if (mobile) await page.getByRole('button', { name: 'Toggle navigation' }).click();
     await page.getByRole('button', { name: 'Task', exact: true }).click();
     const center = page.locator('app-import-center');
-    await expect(center.getByRole('heading', { name: 'Import business data' })).toBeVisible();
+    await expect(center.getByRole('heading', { name: 'Import task data' })).toBeVisible();
+    await expect(center.getByRole('button', { name: 'Workspace JSON template' })).toHaveCount(0);
+    await expect(center.getByRole('link', { name: 'Download large CSV sample' })).toHaveAttribute(
+      'href',
+      '/import-samples/v1/task.csv',
+    );
     const downloadPromise = page.waitForEvent('download');
     await center.getByRole('button', { name: 'Download CSV template', exact: true }).click();
     expect((await downloadPromise).suggestedFilename()).toBe('opscopilot-task-v1.csv');
@@ -60,5 +65,26 @@ for (const mobile of [false, true]) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBeTruthy();
+    if (mobile) await page.getByRole('button', { name: 'Toggle navigation' }).click();
+    await page.getByRole('button', { name: 'Workspace import', exact: true }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Workspace import', exact: true }),
+    ).toBeVisible();
+    const workspace = page.locator('app-import-center');
+    await expect(workspace.getByRole('heading', { name: 'Import workspace data' })).toBeVisible();
+    await expect(
+      workspace.getByRole('link', { name: 'Download large JSON sample' }),
+    ).toHaveAttribute('href', '/import-samples/v1/workspace.json');
+    const sample = await page.request.get('/import-samples/v1/workspace.json');
+    expect(sample.ok()).toBeTruthy();
+    expect((await sample.json()).rows).toHaveLength(1000);
+    if (mobile) await page.getByRole('button', { name: 'Toggle navigation' }).click();
+    await page.getByRole('button', { name: 'Department', exact: true }).click();
+    await expect(
+      page.locator('app-import-center').getByRole('heading', { name: 'Import department data' }),
+    ).toBeVisible();
+    await expect(
+      page.locator('app-import-center').getByText('1 rows loaded.', { exact: false }),
+    ).toHaveCount(0);
   });
 }

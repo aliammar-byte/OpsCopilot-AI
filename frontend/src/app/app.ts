@@ -76,6 +76,7 @@ export class App {
     'policy',
   ];
   readonly pages = [
+    { id: 'imports', label: 'Workspace import' },
     { id: 'copilot', label: 'AI Copilot' },
     { id: 'knowledge', label: 'Knowledge base' },
     { id: 'workflows', label: 'Workflows' },

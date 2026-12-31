@@ -1046,6 +1046,19 @@ public sealed class ApiSecurityTests : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await client.PostAsync("/api/imports/preview/csv", new ByteArrayContent(new byte[2097153]))).StatusCode);
     }
 
+    [Fact]
+    public async Task ModuleImportRejectsOtherKindsBeforeWriting()
+    {
+        var email = $"scoped-import-{Guid.NewGuid():N}@example.test";
+        await Register(email);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await Login(email));
+        var body = new { version = 1, rows = new[] { new { kind = "task", externalId = "scope-test", data = new { title = "Scope check" } } } };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/imports/execute?kind=department", body)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/imports/preview/json?kind=department", body)).StatusCode);
+        Assert.Equal(0, (await client.GetFromJsonAsync<JsonElement>("/api/records/task")).GetProperty("total").GetInt32());
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/imports/execute?kind=workspace", body)).StatusCode);
+    }
+
     private async Task Register(string email)
     {
         var response = await client.PostAsJsonAsync("/api/auth/register", new { workspaceName = "Example workspace", name = "Test Owner", email, password = "LongTestPassword123!" });

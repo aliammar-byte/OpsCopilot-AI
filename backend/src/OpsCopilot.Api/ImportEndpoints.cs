@@ -26,6 +26,7 @@ public static class ImportEndpoints
             IReadOnlyList<ImportFiles.Row> rows;
             try { rows = ImportFiles.Parse(await ReadBytesAsync(request, ct), "json"); }
             catch (FormatException error) { return Results.BadRequest(new { error = error.Message }); }
+            if (ScopeError(rows, request) is { } scopeError) return Results.BadRequest(new { error = scopeError });
             if (rows.Count > 50) return Results.BadRequest(new { error = "Execute at most 50 rows per request. Retain source IDs between requests." });
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(60));
@@ -87,6 +88,7 @@ public static class ImportEndpoints
             try
             {
                 var rows = ImportFiles.Parse(buffer.ToArray(), format);
+                if (ScopeError(rows, request) is { } scopeError) return Results.BadRequest(new { error = scopeError });
                 var role = user.FindFirstValue(ClaimTypes.Role) ?? "";
                 return Results.Ok(new
                 {
@@ -108,6 +110,14 @@ public static class ImportEndpoints
             catch (FormatException error) { return Results.BadRequest(new { error = error.Message }); }
         });
     }
+    private static string? ScopeError(IReadOnlyList<ImportFiles.Row> rows, HttpRequest request)
+    {
+        var kind = request.Query["kind"].ToString();
+        if (string.IsNullOrEmpty(kind) || kind == "workspace") return null;
+        if (!RecordKinds.Allowed.Contains(kind)) return "Unknown import module.";
+        return rows.Any(row => row.Kind != kind) ? $"This import accepts only {kind} records. Use Workspace import for mixed data." : null;
+    }
+
     private static async Task<byte[]> ReadBytesAsync(HttpRequest request, CancellationToken ct)
     {
         using var buffer = new MemoryStream();

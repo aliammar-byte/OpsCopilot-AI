@@ -56,4 +56,34 @@ public sealed class ImportFilesTests
         Assert.Equal(51, rows[0].Number);
     }
 
+    [Fact]
+    public void LargeSampleFilesAreValidEquivalentAndUnique()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "frontend", "public", "import-samples", "v1"))) root = root.Parent;
+        Assert.NotNull(root);
+        var folder = Path.Combine(root.FullName, "frontend", "public", "import-samples", "v1");
+        var allIds = new HashSet<string>(); var allTitles = new HashSet<string>();
+        var codes = new HashSet<string>(); var emails = new HashSet<string>();
+        foreach (var file in Directory.GetFiles(folder, "*.json").Where(x => !x.EndsWith("manifest.json")))
+        {
+            var json = ImportFiles.Parse(File.ReadAllBytes(file), "json");
+            var csv = ImportFiles.Parse(File.ReadAllBytes(Path.ChangeExtension(file, ".csv")), "csv");
+            Assert.Equal(1000, json.Count); Assert.Equal(json, csv);
+            var byId = json.ToDictionary(row => row.ExternalId);
+            foreach (var row in json)
+            {
+                Assert.True(allIds.Add(row.ExternalId)); Assert.True(allTitles.Add(row.Data.Title));
+                if (row.Data.Code is not null) Assert.True(codes.Add(row.Data.Code));
+                if (row.Data.ContactEmail is not null) Assert.True(emails.Add(row.Data.ContactEmail));
+                var d = row.Data;
+                Assert.Null(RecordKinds.ValidateFields(row.Kind, d.Title, d.Description, d.Amount, d.Quantity));
+                Assert.Null(RecordKinds.ValidateModuleFields(row.Kind, d.Code, d.ContactEmail, d.StartOn, d.EndOn, d.DueOn, d.OccurredOn, d.ReorderLevel));
+                Assert.Null(RecordKinds.ValidateDetailFields(row.Kind, d.CostCenter, d.JobTitle, d.Reason, d.Unit, d.Phone, d.NeededOn, d.Category, d.Priority));
+                if (row.RelatedExternalId is not null) Assert.Equal(RecordKinds.RelatedKind(row.Kind), byId[row.RelatedExternalId].Kind);
+            }
+        }
+        Assert.Equal(11000, allIds.Count);
+    }
+
 }

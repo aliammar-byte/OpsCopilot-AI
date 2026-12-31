@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "datasetId": "40889fab6a394c43",
+  "fictional": true,
+  "counts": {
+    "department": 1000,
+    "supplier": 1000,
+    "employee": 1000,
+    "product": 1000,
+    "purchase": 1000,
+    "leave": 1000,
+    "expense": 1000,
+    "task": 1000,
+    "policy": 1000,
+    "document": 1000,
+    "workspace": 1000
+  },
+  "workspaceModules": {
+    "department": 20,
+    "supplier": 80,
+    "employee": 180,
+    "product": 180,
+    "purchase": 120,
+    "leave": 100,
+    "expense": 120,
+    "task": 100,
+    "policy": 50,
+    "document": 50
+  },
+  "notes": "CSV and JSON are equivalent representations. Standalone module samples have no dependencies. Workspace samples are linked and use separate IDs, titles, codes and emails. Re-run the generator for a new unique namespace."
+}

@@ -24,7 +24,9 @@ type Outcome = {
   imports: [FormsModule],
   template: `
     <section class="panel p-5 space-y-4" aria-labelledby="import-title">
-      <h2 id="import-title">Import business data</h2>
+      <h2 id="import-title">
+        {{ kind() === 'workspace' ? 'Import workspace data' : 'Import ' + kind() + ' data' }}
+      </h2>
       <p>
         Download a version 1 template, fill it in, then preview your UTF-8 CSV or JSON file. Maximum
         2 MiB and 1,000 rows. Dates: YYYY-MM-DD. Source IDs must stay unchanged when retrying.
@@ -36,13 +38,31 @@ type Outcome = {
         <button type="button" class="secondary" (click)="template('json')">
           Download JSON template
         </button>
-        <button type="button" class="secondary" (click)="template('json', 'workspace')">
-          Workspace JSON template
-        </button>
-        <button type="button" class="secondary" (click)="template('csv', 'workspace')">
-          Workspace CSV template
-        </button>
       </div>
+      <div class="flex flex-wrap gap-3">
+        <a class="secondary" [href]="'/import-samples/v1/' + kind() + '.csv'" download
+          >Download large CSV sample</a
+        >
+        <a class="secondary" [href]="'/import-samples/v1/' + kind() + '.json'" download
+          >Download large JSON sample</a
+        >
+      </div>
+      @if (kind() === 'workspace') {
+        <a class="secondary" href="/import-samples/v1/all-samples.zip" download
+          >Download all sample files (ZIP)</a
+        >
+      }
+      <p class="muted">
+        Samples contain 1,000 fictional records. CSV and JSON represent the same dataset; import
+        either format. Workspace samples include linked records across all operational modules.
+        Module samples work independently.
+      </p>
+      @if (kind() !== 'workspace') {
+        <p>
+          This page accepts only {{ kind() }} records. Use Workspace import to load multiple
+          modules.
+        </p>
+      }
       <p>
         Imports create records only. Existing source IDs with identical data are skipped; changes
         require the normal edit controls. Requests requiring approval remain pending. Related
@@ -255,12 +275,16 @@ export class ImportCenter implements OnDestroy {
     this.message.set('Validating file...');
     try {
       const response = await firstValueFrom(
-        this.http.post<{ rows: Row[] }>(`/api/imports/preview/${format}`, file, {
-          headers: new HttpHeaders({
-            Authorization: `Bearer ${sessionStorage.getItem('ops-token') ?? ''}`,
-            'Content-Type': 'application/octet-stream',
-          }),
-        }),
+        this.http.post<{ rows: Row[] }>(
+          `/api/imports/preview/${format}?kind=${this.kind()}`,
+          file,
+          {
+            headers: new HttpHeaders({
+              Authorization: `Bearer ${sessionStorage.getItem('ops-token') ?? ''}`,
+              'Content-Type': 'application/octet-stream',
+            }),
+          },
+        ),
       );
       this.rows.set(response.rows);
     } catch (error) {
@@ -285,7 +309,7 @@ export class ImportCenter implements OnDestroy {
           `Importing rows ${offset + 1} to ${Math.min(offset + 50, rows.length)}...`,
         );
         const response = await firstValueFrom(
-          this.api.post<{ results: Outcome[] }>('/imports/execute', {
+          this.api.post<{ results: Outcome[] }>(`/imports/execute?kind=${this.kind()}`, {
             version: 1,
             rows: rows.slice(offset, offset + 50).map(({ error, ...row }) => row),
           }),
