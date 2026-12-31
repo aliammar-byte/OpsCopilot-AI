@@ -1,5 +1,5 @@
 import { Component, signal } from '@angular/core';
-import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { AiStudio } from './ai-studio';
@@ -10,6 +10,7 @@ import { NotificationsPage } from './notifications-page';
 import { ApprovalsPage } from './approvals-page';
 import { AdminPage } from './admin-page';
 import { AnalyticsPage } from './analytics-page';
+import { ApiFailure, fieldError, parseApiError } from './api-error';
 
 type RecordItem = {
   id: string;
@@ -95,7 +96,13 @@ export class App {
   readonly notice = signal('');
   readonly dark = signal(localStorage.getItem('ops-theme') === 'dark');
   readonly demoStarting = signal(false);
+  readonly failure = signal<ApiFailure | null>(null);
+  readonly authTouched = signal<Record<string, boolean>>({});
+  readonly recordTouched = signal<Record<string, boolean>>({});
   readonly mobileMenu = signal(false);
+  authSubmitted = false;
+  recordSubmitted = false;
+  passwordVisible = false;
   mode: 'login' | 'register' = 'login';
   email = '';
   password = '';
@@ -211,16 +218,107 @@ export class App {
   }
   private fail(error: unknown): void {
     this.loading.set(false);
-    this.error.set(
-      error instanceof Error
-        ? error.message
-        : 'Request failed. Check the API connection and try again.',
+    const failure = parseApiError(error);
+    this.failure.set(failure);
+    const prefix = this.token() ? 'record' : 'auth';
+    const first = Object.keys(failure.fields).find((field) =>
+      document.getElementById(`${prefix}-${field}`),
     );
+    this.error.set(first ? 'Please correct the highlighted fields.' : failure.message);
+    if (first) queueMicrotask(() => document.getElementById(`${prefix}-${first}`)?.focus());
+  }
+  touchAuth(field: string): void {
+    this.authTouched.update((value) => ({ ...value, [field]: true }));
+  }
+  clearAuthField(field: string): void {
+    const current = this.failure();
+    if (!current) return;
+    const fields = { ...current.fields };
+    delete fields[field.toLowerCase()];
+    this.failure.set({ ...current, fields });
+  }
+  authFieldMessage(field: string): string {
+    const remote = fieldError(this.failure(), field);
+    if (remote) return remote;
+    if (!this.authSubmitted && !this.authTouched()[field]) return '';
+    const value =
+      field === 'workspaceName'
+        ? this.workspaceName
+        : field === 'name'
+          ? this.fullName
+          : field === 'email'
+            ? this.email
+            : this.password;
+    if (field === 'workspaceName' || field === 'name')
+      return value.trim().length >= 2 && value.trim().length <= 160
+        ? ''
+        : `${field === 'name' ? 'Name' : 'Workspace name'} must contain 2 to 160 characters.`;
+    if (field === 'email')
+      return value.trim().length <= 320 && /^[^\s@]+@[^\s@]+$/.test(value.trim())
+        ? ''
+        : 'Enter a valid email address of at most 320 characters.';
+    if (!value) return 'Password is required.';
+    return this.mode === 'register' && value.length < 12
+      ? 'Password must contain at least 12 characters.'
+      : '';
+  }
+  switchAuthMode(): void {
+    this.mode = this.mode === 'login' ? 'register' : 'login';
+    this.authSubmitted = false;
+    this.authTouched.set({});
+    this.failure.set(null);
+    this.error.set('');
+    this.notice.set('');
+  }
+  touchRecord(field: string): void {
+    this.recordTouched.update((value) => ({ ...value, [field]: true }));
+  }
+  clearRecordField(field: string): void {
+    this.clearAuthField(field);
+  }
+  recordFieldMessage(field: string): string {
+    const remote = fieldError(this.failure(), field);
+    if (remote) return remote;
+    if (!this.recordSubmitted && !this.recordTouched()[field]) return '';
+    if (field === 'title')
+      return this.title.trim() && this.title.length <= 200
+        ? ''
+        : 'Title is required and must be at most 200 characters.';
+    if (field === 'amount')
+      return this.amount === null || this.amount >= 0 ? '' : 'Amount cannot be negative.';
+    if (field === 'quantity')
+      return this.quantity === null || this.quantity >= 0 ? '' : 'Quantity cannot be negative.';
+    if (field === 'contactEmail')
+      return !this.contactEmail || /^[^\s@]+@[^\s@]+$/.test(this.contactEmail)
+        ? ''
+        : 'Enter a valid contact email.';
+    if (field === 'startOn') return this.startOn ? '' : 'Start date is required.';
+    if (field === 'endOn')
+      return this.endOn && this.endOn >= this.startOn
+        ? ''
+        : 'End date must be on or after the start date.';
+    if (field === 'reorderLevel')
+      return this.reorderLevel === null || this.reorderLevel >= 0
+        ? ''
+        : 'Reorder level cannot be negative.';
+    return '';
   }
   authenticate(): void {
     if (this.loading()) return;
     this.error.set('');
+    this.failure.set(null);
     this.notice.set('');
+    this.authSubmitted = true;
+    const fields =
+      this.mode === 'register'
+        ? ['workspaceName', 'name', 'email', 'password']
+        : ['email', 'password'];
+    const invalid = fields.find((field) => this.authFieldMessage(field));
+    if (invalid) {
+      this.error.set('Please correct the highlighted fields.');
+      queueMicrotask(() => document.getElementById(`auth-${invalid}`)?.focus());
+      return;
+    }
     this.loading.set(true);
     if (this.mode === 'register') {
       this.http
@@ -233,6 +331,9 @@ export class App {
         .subscribe({
           next: () => {
             this.mode = 'login';
+            this.authSubmitted = false;
+            this.authTouched.set({});
+            this.failure.set(null);
             this.notice.set('Workspace created. Sign in to continue.');
             this.loading.set(false);
           },
@@ -292,10 +393,13 @@ export class App {
         error: (e) => {
           this.demoStarting.set(false);
           this.fail(e);
+          const failure = parseApiError(e);
           this.error.set(
-            e instanceof HttpErrorResponse && e.status === 429
+            failure.status === 429
               ? 'The demo start limit has been reached. Please try again later.'
-              : 'Unable to start the sample workspace. The hosted service may still be waking up. Please try again.',
+              : failure.retryable
+                ? 'Unable to start the sample workspace. The hosted service may still be waking up. Please try again.'
+                : failure.message,
           );
         },
       });
@@ -385,9 +489,25 @@ export class App {
     );
   }
   create(): void {
-    if (!this.title.trim()) return;
+    if (this.loading()) return;
+    this.recordSubmitted = true;
+    const fields = [
+      'title',
+      'amount',
+      'quantity',
+      'contactEmail',
+      'reorderLevel',
+      ...(this.selected() === 'leave' ? ['startOn', 'endOn'] : []),
+    ];
+    const invalid = fields.find((field) => this.recordFieldMessage(field));
+    if (invalid) {
+      this.error.set('Please correct the highlighted fields.');
+      queueMicrotask(() => document.getElementById(`record-${invalid}`)?.focus());
+      return;
+    }
     this.loading.set(true);
     this.error.set('');
+    this.failure.set(null);
     const body = {
       title: this.title,
       description: this.description || null,
@@ -460,6 +580,9 @@ export class App {
     this.resetForm();
   }
   private resetForm(): void {
+    this.recordSubmitted = false;
+    this.recordTouched.set({});
+    this.failure.set(null);
     this.editingId = null;
     this.editingOwnerId = null;
     this.title = '';

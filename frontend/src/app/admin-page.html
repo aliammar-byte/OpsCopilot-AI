@@ -11,50 +11,108 @@
   }
   <section class="panel p-5">
     <h2>Workspace</h2>
-    <form class="flex flex-wrap gap-2" (ngSubmit)="saveWorkspace()">
+    <form class="flex flex-wrap gap-2" (ngSubmit)="saveWorkspace()" novalidate>
+      <label for="workspace-name"
+        >Workspace name <span class="required-mark" aria-hidden="true">*</span></label
+      >
       <input
+        id="workspace-name"
         name="workspaceName"
         [(ngModel)]="name"
+        (ngModelChange)="clear('name')"
+        (blur)="workspaceTouched.set(true)"
+        [attr.aria-invalid]="workspaceFieldError() ? 'true' : null"
+        [attr.aria-describedby]="workspaceFieldError() ? 'workspace-name-error' : null"
         maxlength="160"
         required
         aria-label="Workspace name"
-      /><button mat-flat-button>Save name</button>
+      /><button mat-flat-button [disabled]="saving()">
+        {{ saving() ? 'Saving…' : 'Save name' }}
+      </button>
     </form>
+    @if (workspaceFieldError()) {
+      <p id="workspace-name-error" class="field-error" role="alert">{{ workspaceFieldError() }}</p>
+    }
   </section>
   <section class="panel p-5">
     <h2>Team members</h2>
-    <form class="grid gap-3 md:grid-cols-2 xl:grid-cols-4" (ngSubmit)="addMember()">
+    <form class="grid gap-3 md:grid-cols-2 xl:grid-cols-4" (ngSubmit)="addMember()" novalidate>
       <label
-        >Full name<input
+        >Full name <span class="required-mark" aria-hidden="true">*</span
+        ><input
+          id="member-name"
           name="memberName"
           [(ngModel)]="memberName"
+          (ngModelChange)="clear('name')"
+          (blur)="touch('name')"
+          [attr.aria-invalid]="memberFieldError('name') ? 'true' : null"
+          [attr.aria-describedby]="memberFieldError('name') ? 'member-name-error' : null"
           required
           placeholder="Full name"
-          aria-label="Member name" /></label
+          aria-label="Member name"
+        />
+        @if (memberFieldError('name')) {
+          <small id="member-name-error" class="field-error" role="alert">{{
+            memberFieldError('name')
+          }}</small>
+        }</label
       ><label
-        >Email address<input
+        >Email address <span class="required-mark" aria-hidden="true">*</span
+        ><input
+          id="member-email"
           name="memberEmail"
           [(ngModel)]="memberEmail"
+          (ngModelChange)="clear('email')"
+          (blur)="touch('email')"
+          [attr.aria-invalid]="memberFieldError('email') ? 'true' : null"
+          [attr.aria-describedby]="memberFieldError('email') ? 'member-email-error' : null"
           required
           type="email"
           placeholder="Email"
-          aria-label="Member email" /></label
+          aria-label="Member email"
+        />
+        @if (memberFieldError('email')) {
+          <small id="member-email-error" class="field-error" role="alert">{{
+            memberFieldError('email')
+          }}</small>
+        }</label
       ><label
-        >Initial password<input
+        >Initial password <span class="required-mark" aria-hidden="true">*</span
+        ><input
+          id="member-password"
           name="memberPassword"
           [(ngModel)]="memberPassword"
+          (ngModelChange)="clear('password')"
+          (blur)="touch('password')"
+          [attr.aria-invalid]="memberFieldError('password') ? 'true' : null"
+          [attr.aria-describedby]="
+            memberFieldError('password')
+              ? 'member-password-help member-password-error'
+              : 'member-password-help'
+          "
           required
           minlength="12"
-          type="password"
+          [type]="passwordVisible ? 'text' : 'password'"
           placeholder="Initial password"
-          aria-label="Initial password" /></label
+          aria-label="Initial password"
+        /><small id="member-password-help" class="field-help">At least 12 characters.</small>
+        @if (memberFieldError('password')) {
+          <small id="member-password-error" class="field-error" role="alert">{{
+            memberFieldError('password')
+          }}</small>
+        }
+        <button type="button" class="text-button" (click)="passwordVisible = !passwordVisible">
+          {{ passwordVisible ? 'Hide' : 'Show' }}
+        </button></label
       ><label
         >Role<select name="memberRole" [(ngModel)]="memberRole" aria-label="Member role">
           <option value="member">Member</option>
           <option value="manager">Manager</option>
           <option value="admin">Admin</option>
         </select></label
-      ><button mat-flat-button>Add member</button>
+      ><button mat-flat-button [disabled]="saving()">
+        {{ saving() ? 'Saving…' : 'Add member' }}
+      </button>
     </form>
     <div class="mt-5 space-y-2">
       @for (member of members(); track member.id) {
@@ -75,7 +133,9 @@
               [name]="'active-' + member.id"
             />
             Active</label
-          ><button mat-stroked-button (click)="updateMember(member)">Save</button>
+          ><button mat-stroked-button [disabled]="saving()" (click)="updateMember(member)">
+            Save
+          </button>
         </div>
       }
     </div>

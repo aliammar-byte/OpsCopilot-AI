@@ -6,6 +6,9 @@
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
   }
+  @if (notice()) {
+    <p class="success" role="status">{{ notice() }}</p>
+  }
   <div class="report-actions">
     <button mat-flat-button (click)="export('pdf')" [disabled]="busy()">Download PDF</button
     ><button mat-stroked-button (click)="export('xlsx')" [disabled]="busy()">Download Excel</button

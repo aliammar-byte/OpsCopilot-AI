@@ -21,6 +21,7 @@ export class ApprovalsPage {
   readonly items = signal<Approval[]>([]);
   readonly error = signal('');
   readonly busy = signal(false);
+  readonly notice = signal('');
   constructor(private readonly api: Api) {
     this.load();
   }
@@ -30,11 +31,18 @@ export class ApprovalsPage {
       .subscribe({ next: (x) => this.items.set(x), error: (e) => this.error.set(errorMessage(e)) });
   }
   decide(id: string, decision: 'approved' | 'rejected'): void {
+    if (this.busy()) return;
+    if (
+      decision === 'rejected' &&
+      !window.confirm('Reject this request? This decision cannot be undone.')
+    )
+      return;
     this.busy.set(true);
     this.error.set('');
     this.api.post(`/approvals/${id}/${decision}`, {}).subscribe({
       next: () => {
         this.busy.set(false);
+        this.notice.set(decision === 'approved' ? 'Request approved.' : 'Request rejected.');
         this.load();
       },
       error: (e) => {

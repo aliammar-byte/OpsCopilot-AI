@@ -6,6 +6,9 @@
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
   }
+  @if (notice()) {
+    <p class="success" role="status">{{ notice() }}</p>
+  }
   <section class="panel p-5">
     <div class="flex items-center justify-between">
       <h2>Inbox</h2>
@@ -22,7 +25,9 @@
           <small class="muted">{{ item.createdAt }}</small>
         </div>
         @if (!item.read) {
-          <button mat-stroked-button (click)="markRead(item.id)">Mark read</button>
+          <button mat-stroked-button (click)="markRead(item.id)" [disabled]="!!reading()">
+            {{ reading() === item.id ? 'Saving…' : 'Mark read' }}
+          </button>
         } @else {
           <span class="badge" data-status="done">Read</span>
         }

@@ -1,6 +1,7 @@
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { parseApiError } from './api-error';
 
 @Injectable({ providedIn: 'root' })
 export class Api {
@@ -34,22 +35,5 @@ export class Api {
 }
 
 export function errorMessage(error: unknown): string {
-  if (error && typeof error === 'object' && 'error' in error) {
-    const body = (error as { error: unknown }).error;
-    if (
-      body &&
-      typeof body === 'object' &&
-      'error' in body &&
-      typeof (body as { error: unknown }).error === 'string'
-    )
-      return (body as { error: string }).error;
-    if (
-      body &&
-      typeof body === 'object' &&
-      'detail' in body &&
-      typeof (body as { detail: unknown }).detail === 'string'
-    )
-      return (body as { detail: string }).detail;
-  }
-  return 'Request failed. Check the connection and try again.';
+  return parseApiError(error).message;
 }

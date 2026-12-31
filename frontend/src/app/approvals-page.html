@@ -8,6 +8,9 @@
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
   }
+  @if (notice()) {
+    <p class="success" role="status">{{ notice() }}</p>
+  }
   <section class="panel p-5">
     <h2>
       Pending requests <span class="count-pill">{{ items().length }}</span>

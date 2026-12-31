@@ -265,6 +265,22 @@ body {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
+.app .field-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.app .field-help {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.app .required-mark {
+  color: var(--danger);
+}
+.app [aria-invalid='true'] {
+  border-color: var(--danger);
+}
 .app .loading-note {
   display: flex;
   gap: 0.65rem;
@@ -845,10 +861,14 @@ body {
 .app .auth-card form {
   margin-top: 26px;
   display: grid;
-  gap: 15px;
+  gap: 6px;
 }
 .app .auth-card input {
   min-height: 47px;
+  margin-bottom: 7px;
+}
+.app .auth-card .password-toggle {
+  margin: 0 0 5px auto;
 }
 .app .auth-card .primary {
   margin-top: 3px;

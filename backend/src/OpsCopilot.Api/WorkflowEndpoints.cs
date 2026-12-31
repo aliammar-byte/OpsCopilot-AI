@@ -67,7 +67,8 @@ public static class WorkflowEndpoints
         });
         routes.MapPost("/", async (JsonElement input, ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
         {
-            if (!WorkflowPlan.TryParse(input.GetRawText(), out var plan) || !ValidSchedule(plan!)) return Results.BadRequest(new { error = "Invalid workflow." });
+            if (!WorkflowPlan.TryParse(input.GetRawText(), out var plan) || !ValidSchedule(plan!))
+                return Results.ValidationProblem(WorkflowErrors(input, plan));
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
             var member = Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
             var workflow = ToWorkflow(plan!, workspace, member);
@@ -77,7 +78,7 @@ public static class WorkflowEndpoints
         routes.MapPatch("/{id:guid}", async (Guid id, JsonElement input, ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
         {
             if (!WorkflowPlan.TryParse(input.GetRawText(), out var plan) || !ValidSchedule(plan!))
-                return Results.BadRequest(new { error = "Invalid workflow." });
+                return Results.ValidationProblem(WorkflowErrors(input, plan));
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
             var workflow = await db.Workflows.SingleOrDefaultAsync(x => x.Id == id && x.WorkspaceId == workspace, ct);
             if (workflow is null) return Results.NotFound();
@@ -113,6 +114,46 @@ public static class WorkflowEndpoints
             return Results.Ok(await db.WorkflowExecutions.AsNoTracking().Where(x => x.WorkflowId == id && x.WorkspaceId == workspace)
                 .OrderByDescending(x => x.StartedAt).ThenByDescending(x => x.Id).Take(100).ToListAsync(ct));
         });
+    }
+
+    private static Dictionary<string, string[]> WorkflowErrors(JsonElement input, WorkflowPlan? plan)
+    {
+        var errors = new Dictionary<string, string[]>();
+        if (input.ValueKind != JsonValueKind.Object)
+        {
+            errors["input"] = ["Provide a workflow object."];
+            return errors;
+        }
+        static string? Text(JsonElement input, string field) => input.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+        static int? Number(JsonElement input, string field) => input.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) ? number : null;
+        var title = Text(input, "title");
+        var trigger = Text(input, "trigger");
+        var condition = Text(input, "condition");
+        var action = Text(input, "action");
+        var timeZone = Text(input, "timeZone") ?? "UTC";
+        var cron = Text(input, "cron");
+        if (string.IsNullOrWhiteSpace(title) || title.Length > 160) errors["title"] = ["Workflow name must contain 1 to 160 characters."];
+        if (trigger is not ("schedule" or "event")) errors["trigger"] = ["Select schedule or record event."];
+        if (condition is not ("low_stock" or "overdue_approval")) errors["condition"] = ["Select low stock or overdue approval."];
+        if (action is not ("prepare_purchase" or "create_task" or "notify") || action == "prepare_purchase" && condition != "low_stock")
+            errors["action"] = ["Select an allowed action; purchase preparation requires low stock."];
+        if (Number(input, "threshold") is not int threshold || threshold is < 1 or > 10000)
+            errors["threshold"] = ["Threshold must be between 1 and 10,000."];
+        if (Number(input, "maxRunsPerDay") is int runs && runs is < 1 or > 24)
+            errors["maxRunsPerDay"] = ["Daily run limit must be between 1 and 24."];
+        if (string.IsNullOrWhiteSpace(timeZone) || timeZone.Length > 100)
+            errors["timeZone"] = ["Enter a time zone of at most 100 characters."];
+        else
+        {
+            try { _ = TimeZoneInfo.FindSystemTimeZoneById(timeZone); }
+            catch (Exception error) when (error is TimeZoneNotFoundException or InvalidTimeZoneException)
+            { errors["timeZone"] = ["Select a recognized time zone."]; }
+        }
+        if (trigger == "schedule" && (string.IsNullOrWhiteSpace(cron) || cron.Length > 100 || !CronExpression.TryParse(cron, out _)))
+            errors["cron"] = ["Enter a valid Quartz cron expression."];
+        if (trigger == "event" && cron is not null) errors["cron"] = ["Event workflows cannot specify a schedule."];
+        if (errors.Count == 0) errors[plan is null ? "input" : "cron"] = ["Workflow plan or schedule is invalid."];
+        return errors;
     }
 
     private static Workflow ToWorkflow(WorkflowPlan plan, Guid workspace, Guid member) => new()

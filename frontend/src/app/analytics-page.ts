@@ -35,11 +35,20 @@ export class AnalyticsPage {
   readonly forecast = signal<Forecast | null>(null);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly busy = signal(false);
+  readonly movementTouched = signal(false);
+  readonly movementSubmitted = signal(false);
   productId = '';
   delta = -1;
   reason = 'consumption';
   barHeight(value: number, values: number[]): number {
     return Math.max(0, (value / Math.max(1, ...values)) * 112);
+  }
+  deltaError(): string {
+    if (!this.movementTouched() && !this.movementSubmitted()) return '';
+    return Number.isInteger(this.delta) && this.delta !== 0 && Math.abs(this.delta) <= 100000
+      ? ''
+      : 'Enter a nonzero whole number within 100,000 units.';
   }
   constructor(private readonly api: Api) {
     this.load();
@@ -62,22 +71,51 @@ export class AnalyticsPage {
     });
   }
   move(): void {
-    if (!this.productId) return;
+    if (this.busy()) return;
+    this.movementSubmitted.set(true);
+    if (!this.productId) {
+      this.error.set('Select a product.');
+      return;
+    }
+    if (this.deltaError()) {
+      this.error.set('Please correct the highlighted fields.');
+      return;
+    }
+    this.busy.set(true);
+    this.error.set('');
     this.api
       .post(`/inventory/${this.productId}/movements`, { delta: this.delta, reason: this.reason })
       .subscribe({
         next: () => {
+          this.busy.set(false);
+          this.movementSubmitted.set(false);
+          this.movementTouched.set(false);
           this.notice.set('Inventory movement saved.');
           this.load();
         },
-        error: (e) => this.error.set(errorMessage(e)),
+        error: (e) => {
+          this.busy.set(false);
+          this.error.set(errorMessage(e));
+        },
       });
   }
   predict(): void {
-    if (!this.productId) return;
+    if (this.busy()) return;
+    if (!this.productId) {
+      this.error.set('Select a product to forecast.');
+      return;
+    }
+    this.busy.set(true);
+    this.error.set('');
     this.api.get<Forecast>(`/analytics/inventory/${this.productId}/forecast`).subscribe({
-      next: (x) => this.forecast.set(x),
-      error: (e) => this.error.set(errorMessage(e)),
+      next: (x) => {
+        this.forecast.set(x);
+        this.busy.set(false);
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.error.set(errorMessage(e));
+      },
     });
   }
 }

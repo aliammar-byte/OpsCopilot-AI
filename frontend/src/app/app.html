@@ -56,34 +56,109 @@
                 : 'Create your team’s operations workspace.'
             }}
           </p>
-          <form (ngSubmit)="authenticate()">
+          <form (ngSubmit)="authenticate()" novalidate>
             @if (mode === 'register') {
-              <label
-                >Workspace name<input
-                  name="workspace"
-                  [(ngModel)]="workspaceName"
-                  required
-                  minlength="2" /></label
-              ><label
-                >Your name<input name="name" [(ngModel)]="fullName" required minlength="2"
-              /></label>
-            }
-            <label
-              >Email address<input
-                name="email"
-                type="email"
-                [(ngModel)]="email"
-                autocomplete="email"
-                required /></label
-            ><label
-              >Password<input
-                name="password"
-                type="password"
-                [(ngModel)]="password"
-                [attr.autocomplete]="mode === 'register' ? 'new-password' : 'current-password'"
+              <label for="auth-workspaceName"
+                >Workspace name <span class="required-mark" aria-hidden="true">*</span></label
+              >
+              <input
+                id="auth-workspaceName"
+                name="workspace"
+                [(ngModel)]="workspaceName"
+                (ngModelChange)="clearAuthField('workspaceName')"
+                (blur)="touchAuth('workspaceName')"
                 required
-                [attr.minlength]="mode === 'register' ? 12 : null"
-            /></label>
+                minlength="2"
+                maxlength="160"
+                [attr.aria-invalid]="authFieldMessage('workspaceName') ? 'true' : null"
+                [attr.aria-describedby]="
+                  authFieldMessage('workspaceName') ? 'auth-workspaceName-error' : null
+                "
+              />
+              @if (authFieldMessage('workspaceName')) {
+                <p id="auth-workspaceName-error" class="field-error" role="alert">
+                  {{ authFieldMessage('workspaceName') }}
+                </p>
+              }
+              <label for="auth-name"
+                >Your name <span class="required-mark" aria-hidden="true">*</span></label
+              >
+              <input
+                id="auth-name"
+                name="name"
+                [(ngModel)]="fullName"
+                (ngModelChange)="clearAuthField('name')"
+                (blur)="touchAuth('name')"
+                required
+                minlength="2"
+                maxlength="160"
+                [attr.aria-invalid]="authFieldMessage('name') ? 'true' : null"
+                [attr.aria-describedby]="authFieldMessage('name') ? 'auth-name-error' : null"
+              />
+              @if (authFieldMessage('name')) {
+                <p id="auth-name-error" class="field-error" role="alert">
+                  {{ authFieldMessage('name') }}
+                </p>
+              }
+            }
+            <label for="auth-email"
+              >Email address <span class="required-mark" aria-hidden="true">*</span></label
+            >
+            <input
+              id="auth-email"
+              name="email"
+              type="email"
+              [(ngModel)]="email"
+              (ngModelChange)="clearAuthField('email')"
+              (blur)="touchAuth('email')"
+              autocomplete="email"
+              required
+              maxlength="320"
+              [attr.aria-invalid]="authFieldMessage('email') ? 'true' : null"
+              [attr.aria-describedby]="authFieldMessage('email') ? 'auth-email-error' : null"
+            />
+            @if (authFieldMessage('email')) {
+              <p id="auth-email-error" class="field-error" role="alert">
+                {{ authFieldMessage('email') }}
+              </p>
+            }
+            <label for="auth-password"
+              >Password <span class="required-mark" aria-hidden="true">*</span></label
+            >
+            <input
+              id="auth-password"
+              name="password"
+              [type]="passwordVisible ? 'text' : 'password'"
+              [(ngModel)]="password"
+              (ngModelChange)="clearAuthField('password')"
+              (blur)="touchAuth('password')"
+              [attr.autocomplete]="mode === 'register' ? 'new-password' : 'current-password'"
+              required
+              [attr.minlength]="mode === 'register' ? 12 : null"
+              [attr.aria-invalid]="authFieldMessage('password') ? 'true' : null"
+              [attr.aria-describedby]="
+                authFieldMessage('password')
+                  ? 'auth-password-help auth-password-error'
+                  : mode === 'register'
+                    ? 'auth-password-help'
+                    : null
+              "
+            />
+            @if (mode === 'register') {
+              <small id="auth-password-help" class="field-help">At least 12 characters.</small>
+            }
+            @if (authFieldMessage('password')) {
+              <p id="auth-password-error" class="field-error" role="alert">
+                {{ authFieldMessage('password') }}
+              </p>
+            }
+            <button
+              class="text-button password-toggle"
+              type="button"
+              (click)="passwordVisible = !passwordVisible"
+            >
+              {{ passwordVisible ? 'Hide password' : 'Show password' }}
+            </button>
             @if (error()) {
               <p class="error" role="alert">{{ error() }}</p>
             }
@@ -94,11 +169,7 @@
               {{ loading() ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create workspace' }}
             </button>
           </form>
-          <button
-            class="text-button"
-            [disabled]="loading()"
-            (click)="mode = mode === 'login' ? 'register' : 'login'; error.set(''); notice.set('')"
-          >
+          <button class="text-button" [disabled]="loading()" (click)="switchAuthMode()">
             {{
               mode === 'login' ? 'New here? Create a workspace' : 'Already have an account? Sign in'
             }}
@@ -373,15 +444,29 @@
             @if (canCreateKind()) {
               <section class="panel create-panel">
                 <h2>{{ editingId ? 'Edit' : 'Add' }} {{ selected() }}</h2>
-                <form class="record-form" (ngSubmit)="create()">
+                <form class="record-form" (ngSubmit)="create()" novalidate>
                   <label
-                    >Title<input
+                    >Title <span class="required-mark" aria-hidden="true">*</span
+                    ><input
+                      id="record-title"
                       name="title"
                       [(ngModel)]="title"
+                      (ngModelChange)="clearRecordField('title')"
+                      (blur)="touchRecord('title')"
+                      [attr.aria-invalid]="recordFieldMessage('title') ? 'true' : null"
+                      [attr.aria-describedby]="
+                        recordFieldMessage('title') ? 'record-title-error' : null
+                      "
                       required
                       maxlength="200"
-                      placeholder="Enter a title" /></label
-                  ><label
+                      placeholder="Enter a title"
+                  /></label>
+                  @if (recordFieldMessage('title')) {
+                    <p id="record-title-error" class="field-error" role="alert">
+                      {{ recordFieldMessage('title') }}
+                    </p>
+                  }
+                  <label
                     >Description<input
                       name="description"
                       [(ngModel)]="description"
@@ -390,28 +475,68 @@
                   /></label>
                   @if (selected() === 'expense' || selected() === 'purchase') {
                     <label
-                      >Amount<input name="amount" type="number" min="0" [(ngModel)]="amount"
+                      >Amount<input
+                        id="record-amount"
+                        name="amount"
+                        type="number"
+                        min="0"
+                        [(ngModel)]="amount"
+                        (ngModelChange)="clearRecordField('amount')"
+                        (blur)="touchRecord('amount')"
+                        [attr.aria-invalid]="recordFieldMessage('amount') ? 'true' : null"
+                        [attr.aria-describedby]="
+                          recordFieldMessage('amount') ? 'record-amount-error' : null
+                        "
                     /></label>
+                    @if (recordFieldMessage('amount')) {
+                      <p id="record-amount-error" class="field-error" role="alert">
+                        {{ recordFieldMessage('amount') }}
+                      </p>
+                    }
                   }
                   @if (selected() === 'product') {
                     <label
                       >Quantity<input
+                        id="record-quantity"
                         name="quantity"
                         type="number"
                         min="0"
                         [(ngModel)]="quantity"
+                        (ngModelChange)="clearRecordField('quantity')"
+                        (blur)="touchRecord('quantity')"
+                        [attr.aria-invalid]="recordFieldMessage('quantity') ? 'true' : null"
+                        [attr.aria-describedby]="
+                          recordFieldMessage('quantity') ? 'record-quantity-error' : null
+                        "
                         [readonly]="!!editingId"
                     /></label>
+                    @if (recordFieldMessage('quantity')) {
+                      <p id="record-quantity-error" class="field-error" role="alert">
+                        {{ recordFieldMessage('quantity') }}
+                      </p>
+                    }
                     @if (editingId) {
                       <p class="muted">Use an inventory movement to change stock quantity.</p>
                     }
                     <label
                       >Reorder level<input
+                        id="record-reorderLevel"
                         name="reorderLevel"
                         type="number"
                         min="0"
                         [(ngModel)]="reorderLevel"
+                        (ngModelChange)="clearRecordField('reorderLevel')"
+                        (blur)="touchRecord('reorderLevel')"
+                        [attr.aria-invalid]="recordFieldMessage('reorderLevel') ? 'true' : null"
+                        [attr.aria-describedby]="
+                          recordFieldMessage('reorderLevel') ? 'record-reorderLevel-error' : null
+                        "
                     /></label>
+                    @if (recordFieldMessage('reorderLevel')) {
+                      <p id="record-reorderLevel-error" class="field-error" role="alert">
+                        {{ recordFieldMessage('reorderLevel') }}
+                      </p>
+                    }
                   }
                   @if (
                     selected() === 'department' ||
@@ -423,19 +548,65 @@
                   @if (selected() === 'employee' || selected() === 'supplier') {
                     <label
                       >Contact email<input
+                        id="record-contactEmail"
                         name="contactEmail"
                         type="email"
                         [(ngModel)]="contactEmail"
+                        (ngModelChange)="clearRecordField('contactEmail')"
+                        (blur)="touchRecord('contactEmail')"
+                        [attr.aria-invalid]="recordFieldMessage('contactEmail') ? 'true' : null"
+                        [attr.aria-describedby]="
+                          recordFieldMessage('contactEmail') ? 'record-contactEmail-error' : null
+                        "
                         maxlength="254"
                     /></label>
+                    @if (recordFieldMessage('contactEmail')) {
+                      <p id="record-contactEmail-error" class="field-error" role="alert">
+                        {{ recordFieldMessage('contactEmail') }}
+                      </p>
+                    }
                   }
                   @if (selected() === 'leave') {
                     <label
-                      >Start date<input name="startOn" type="date" [(ngModel)]="startOn" required
+                      >Start date <span class="required-mark" aria-hidden="true">*</span
+                      ><input
+                        id="record-startOn"
+                        name="startOn"
+                        type="date"
+                        [(ngModel)]="startOn"
+                        (ngModelChange)="clearRecordField('startOn')"
+                        (blur)="touchRecord('startOn')"
+                        [attr.aria-invalid]="recordFieldMessage('startOn') ? 'true' : null"
+                        [attr.aria-describedby]="
+                          recordFieldMessage('startOn') ? 'record-startOn-error' : null
+                        "
+                        required
                     /></label>
+                    @if (recordFieldMessage('startOn')) {
+                      <p id="record-startOn-error" class="field-error" role="alert">
+                        {{ recordFieldMessage('startOn') }}
+                      </p>
+                    }
                     <label
-                      >End date<input name="endOn" type="date" [(ngModel)]="endOn" required
+                      >End date <span class="required-mark" aria-hidden="true">*</span
+                      ><input
+                        id="record-endOn"
+                        name="endOn"
+                        type="date"
+                        [(ngModel)]="endOn"
+                        (ngModelChange)="clearRecordField('endOn')"
+                        (blur)="touchRecord('endOn')"
+                        [attr.aria-invalid]="recordFieldMessage('endOn') ? 'true' : null"
+                        [attr.aria-describedby]="
+                          recordFieldMessage('endOn') ? 'record-endOn-error' : null
+                        "
+                        required
                     /></label>
+                    @if (recordFieldMessage('endOn')) {
+                      <p id="record-endOn-error" class="field-error" role="alert">
+                        {{ recordFieldMessage('endOn') }}
+                      </p>
+                    }
                   }
                   @if (selected() === 'task') {
                     <label>Due date<input name="dueOn" type="date" [(ngModel)]="dueOn" /></label>

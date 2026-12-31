@@ -32,7 +32,7 @@ public static class AiEndpoints
         });
         api.MapPost("/ai/ask", async (AskRequest input, ClaimsPrincipal user, OpsDbContext db, AiQuotaService quota, IChatProvider provider, ILogger<Program> logger, CancellationToken ct) =>
         {
-            if (string.IsNullOrWhiteSpace(input.Message) || input.Message.Length > 2000) return Results.BadRequest(new { error = "Message must contain 1 to 2000 characters." });
+            if (string.IsNullOrWhiteSpace(input.Message) || input.Message.Length > 2000) return Results.ValidationProblem(new Dictionary<string, string[]> { ["message"] = ["Message must contain 1 to 2000 characters."] });
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
             var member = Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
             if (!await quota.ReserveAsync(workspace, user.IsInRole("demo"), ct))
@@ -117,7 +117,7 @@ public static class AiEndpoints
         });
         api.MapPost("/ai/proposals", async (AskRequest input, ClaimsPrincipal user, OpsDbContext db, AiQuotaService quota, IChatProvider provider, ILogger<Program> logger, CancellationToken ct) =>
         {
-            if (string.IsNullOrWhiteSpace(input.Message) || input.Message.Length > 2000) return Results.BadRequest(new { error = "Instruction must contain 1 to 2000 characters." });
+            if (string.IsNullOrWhiteSpace(input.Message) || input.Message.Length > 2000) return Results.ValidationProblem(new Dictionary<string, string[]> { ["message"] = ["Instruction must contain 1 to 2000 characters."] });
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
             var member = Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
             if (!await quota.ReserveAsync(workspace, user.IsInRole("demo"), ct))

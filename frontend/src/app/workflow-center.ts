@@ -36,6 +36,8 @@ export class WorkflowCenter {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly touched = signal<Record<string, boolean>>({});
+  submitted = false;
   instruction = '';
   title = '';
   trigger: 'event' | 'schedule' = 'schedule';
@@ -49,6 +51,39 @@ export class WorkflowCenter {
   constructor(private readonly api: Api) {
     this.load();
   }
+  touch(field: string): void {
+    this.touched.update((fields) => ({ ...fields, [field]: true }));
+  }
+  fieldError(field: string): string {
+    if (!this.submitted && !this.touched()[field]) return '';
+    if (field === 'title')
+      return this.title.trim().length >= 1 && this.title.length <= 160
+        ? ''
+        : 'Enter a workflow name of at most 160 characters.';
+    if (field === 'cron')
+      return this.trigger !== 'schedule' || this.cron.trim()
+        ? ''
+        : 'Enter a Quartz cron expression.';
+    if (field === 'timeZone')
+      return this.timeZone.trim() && this.timeZone.length <= 100
+        ? ''
+        : 'Enter a time zone of at most 100 characters.';
+    if (field === 'threshold')
+      return Number.isInteger(this.threshold) && this.threshold >= 1 && this.threshold <= 10000
+        ? ''
+        : 'Enter a whole number from 1 to 10,000.';
+    if (field === 'maxRunsPerDay')
+      return Number.isInteger(this.maxRunsPerDay) &&
+        this.maxRunsPerDay >= 1 &&
+        this.maxRunsPerDay <= 24
+        ? ''
+        : 'Enter a whole number from 1 to 24.';
+    if (field === 'action')
+      return this.action !== 'prepare_purchase' || this.condition === 'low_stock'
+        ? ''
+        : 'Purchase preparation requires the low stock condition.';
+    return '';
+  }
   load(): void {
     this.api.get<Workflow[]>('/workflows').subscribe({
       next: (x) => this.workflows.set(x),
@@ -56,7 +91,11 @@ export class WorkflowCenter {
     });
   }
   generate(): void {
-    if (!this.instruction.trim()) return;
+    if (this.busy()) return;
+    if (!this.instruction.trim()) {
+      this.error.set('Describe the workflow to generate.');
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     this.api
@@ -73,6 +112,16 @@ export class WorkflowCenter {
       });
   }
   create(): void {
+    if (this.busy()) return;
+    this.submitted = true;
+    const invalid = ['title', 'cron', 'timeZone', 'threshold', 'maxRunsPerDay', 'action'].find(
+      (field) => this.fieldError(field),
+    );
+    if (invalid) {
+      this.error.set('Please correct the highlighted fields.');
+      queueMicrotask(() => document.getElementById(`workflow-${invalid}`)?.focus());
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     const body = {
@@ -91,6 +140,8 @@ export class WorkflowCenter {
     request.subscribe({
       next: () => {
         this.title = '';
+        this.submitted = false;
+        this.touched.set({});
         this.notice.set(
           this.editingId ? 'Draft updated.' : 'Draft created. Review it before enabling.',
         );
@@ -113,6 +164,7 @@ export class WorkflowCenter {
     this.maxRunsPerDay = item.maxRunsPerDay;
   }
   toggle(item: Workflow): void {
+    if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
     this.api
@@ -120,6 +172,7 @@ export class WorkflowCenter {
       .subscribe({ next: () => this.done(), error: (e) => this.fail(e) });
   }
   run(item: Workflow): void {
+    if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
     this.api.post<Execution>(`/workflows/${item.id}/run`, {}).subscribe({

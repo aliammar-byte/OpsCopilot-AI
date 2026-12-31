@@ -79,10 +79,16 @@ test('analytics, inventory movement, and administration controls use stored data
     page.getByText('At least 30 consumption movements across 15 days are required.'),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Administration' }).click();
+  await page.getByLabel('Workspace name').fill('X');
+  await page.getByRole('button', { name: 'Save name' }).click();
+  await expect(page.getByText('Workspace name must contain 2 to 160 characters.')).toBeVisible();
   await page.getByLabel('Workspace name').fill('Controls renamed');
   await page.getByRole('button', { name: 'Save name' }).click();
   await page.getByLabel('Member name').fill('Jordan Lee');
   await page.getByLabel('Member email').fill(`member-${Date.now()}@example.test`);
+  await page.getByLabel('Initial password').fill('short');
+  await page.getByRole('button', { name: 'Add member' }).click();
+  await expect(page.getByText('Password must contain at least 12 characters.')).toBeVisible();
   await page.getByLabel('Initial password').fill('MemberPassword123!');
   await page.getByRole('button', { name: 'Add member' }).click();
   await expect(page.getByText('Jordan Lee')).toBeVisible();

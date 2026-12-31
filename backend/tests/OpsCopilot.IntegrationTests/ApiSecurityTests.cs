@@ -190,8 +190,63 @@ public sealed class ApiSecurityTests : IClassFixture<ApiFactory>
             password = "LongTestPassword123!"
         });
         Assert.Equal(HttpStatusCode.BadRequest, register.StatusCode);
+        var validation = await register.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(validation.GetProperty("errors").TryGetProperty("workspaceName", out _));
         var login = await client.PostAsJsonAsync("/api/auth/login", new { email = (string?)null, password = "Password" });
         Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+    }
+
+    [Fact]
+    public async Task RegistrationAndRecordValidationIdentifyFields()
+    {
+        client.DefaultRequestHeaders.Authorization = null;
+        var email = $"field-validation-{Guid.NewGuid():N}@example.test";
+        var invalid = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            workspaceName = "X",
+            name = "Y",
+            email = "invalid",
+            password = "short"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var errors = (await invalid.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors");
+        foreach (var field in new[] { "workspaceName", "name", "email", "password" })
+            Assert.True(errors.TryGetProperty(field, out _), field);
+
+        await Register(email);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await Login(email));
+        var member = await client.PostAsJsonAsync("/api/members", new
+        {
+            name = "A",
+            email = "bad",
+            password = "short",
+            role = "owner"
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, member.StatusCode);
+        var memberErrors = (await member.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors");
+        foreach (var field in new[] { "name", "email", "password", "role" })
+            Assert.True(memberErrors.TryGetProperty(field, out _), field);
+        var record = await client.PostAsJsonAsync("/api/records/product", new { title = "", quantity = 1 });
+        Assert.Equal(HttpStatusCode.BadRequest, record.StatusCode);
+        Assert.True((await record.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").TryGetProperty("title", out _));
+        var negative = await client.PostAsJsonAsync("/api/records/product", new { title = "Valid", quantity = -1 });
+        Assert.Equal(HttpStatusCode.BadRequest, negative.StatusCode);
+        Assert.True((await negative.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").TryGetProperty("quantity", out _));
+        var workflow = await client.PostAsJsonAsync("/api/workflows", new
+        {
+            title = "",
+            trigger = "schedule",
+            cron = "",
+            timeZone = "UTC",
+            condition = "low_stock",
+            threshold = 0,
+            action = "prepare_purchase",
+            maxRunsPerDay = 25
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, workflow.StatusCode);
+        var workflowErrors = (await workflow.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors");
+        foreach (var field in new[] { "title", "cron", "threshold", "maxRunsPerDay" })
+            Assert.True(workflowErrors.TryGetProperty(field, out _), field);
     }
 
     [Fact]
@@ -253,6 +308,20 @@ public sealed class ApiSecurityTests : IClassFixture<ApiFactory>
         using var form = new MultipartFormDataContent();
         form.Add(new ByteArrayContent([0xC3, 0x28]), "file", "invalid.txt");
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/api/documents", form)).StatusCode);
+    }
+
+    [Fact]
+    public async Task UploadRejectsUnsupportedAndOversizedFiles()
+    {
+        var email = $"upload-validation-{Guid.NewGuid():N}@example.test";
+        await Register(email);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await Login(email));
+        using var unsupported = new MultipartFormDataContent();
+        unsupported.Add(new ByteArrayContent([1]), "file", "script.exe");
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await client.PostAsync("/api/documents", unsupported)).StatusCode);
+        using var oversized = new MultipartFormDataContent();
+        oversized.Add(new ByteArrayContent(new byte[2_000_001]), "file", "large.txt");
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await client.PostAsync("/api/documents", oversized)).StatusCode);
     }
 
     [Fact]

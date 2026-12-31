@@ -25,8 +25,16 @@ export class DocumentCenter {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly questionTouched = signal(false);
+  readonly questionSubmitted = signal(false);
   question = '';
   file: File | null = null;
+  questionError(): string {
+    if (!this.questionTouched() && !this.questionSubmitted()) return '';
+    return this.question.trim().length >= 1 && this.question.length <= 2000
+      ? ''
+      : 'Enter a question of at most 2,000 characters.';
+  }
   constructor(private readonly api: Api) {
     this.load();
   }
@@ -38,9 +46,26 @@ export class DocumentCenter {
   }
   choose(event: Event): void {
     this.file = (event.target as HTMLInputElement).files?.item(0) ?? null;
+    this.error.set('');
+    if (!this.file) return;
+    if (!/\.(txt|pdf|docx)$/i.test(this.file.name))
+      this.error.set('Choose a TXT, PDF, or DOCX document.');
+    else if (this.file.size > 2_000_000) this.error.set('The document must be 2 MB or smaller.');
   }
   upload(): void {
-    if (!this.file) return;
+    if (this.busy()) return;
+    if (!this.file) {
+      this.error.set('Choose a document to upload.');
+      return;
+    }
+    if (!/\.(txt|pdf|docx)$/i.test(this.file.name)) {
+      this.error.set('Choose a TXT, PDF, or DOCX document.');
+      return;
+    }
+    if (this.file.size > 2_000_000) {
+      this.error.set('The document must be 2 MB or smaller.');
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     this.api.upload('/documents', this.file).subscribe({
@@ -54,7 +79,12 @@ export class DocumentCenter {
     });
   }
   ask(): void {
-    if (!this.question.trim()) return;
+    if (this.busy()) return;
+    this.questionSubmitted.set(true);
+    if (this.questionError()) {
+      this.error.set('Please correct the highlighted fields.');
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     this.answer.set('');
@@ -68,6 +98,7 @@ export class DocumentCenter {
           this.answer.set(x.answer);
           this.sources.set(x.sources);
           this.busy.set(false);
+          this.questionSubmitted.set(false);
         },
         error: (e) => this.fail(e),
       });
@@ -81,6 +112,7 @@ export class DocumentCenter {
         link.download = item.fileName;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
+        this.notice.set('Document downloaded.');
       },
       error: (e) => this.fail(e),
     });

@@ -8,6 +8,7 @@
 .env.azure.local
 .tools/
 frontend/.wrangler/
+cloudflare/scheduler/.wrangler/
 backend-qa-errors.txt
 
 # User-specific files

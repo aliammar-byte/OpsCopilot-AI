@@ -86,7 +86,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 builder.Services.AddAuthorization();
 builder.Services.AddOpenApi();
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
+    context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier);
 var proxyKey = builder.Configuration["Proxy:Key"];
 if (proxyKey is { Length: > 0 } && Encoding.UTF8.GetByteCount(proxyKey) < 32)
     throw new InvalidOperationException("Proxy:Key must contain at least 32 bytes.");
@@ -121,14 +122,10 @@ app.MapDemoEndpoints(signingKey);
 
 app.MapPost("/api/auth/register", async (RegisterWorkspace input, OpsDbContext db, IPasswordHasher<Member> hasher, CancellationToken ct) =>
 {
-    if (string.IsNullOrWhiteSpace(input.Email) || string.IsNullOrWhiteSpace(input.WorkspaceName) ||
-        string.IsNullOrWhiteSpace(input.Name) || string.IsNullOrWhiteSpace(input.Password))
-        return Results.ValidationProblem(new Dictionary<string, string[]> { ["input"] = ["Workspace, name, email and password are required."] });
+    var errors = InputValidation.Registration(input);
+    if (errors.Count > 0) return Results.ValidationProblem(errors);
     var email = input.Email.Trim().ToLowerInvariant();
-    if (input.WorkspaceName.Trim().Length is < 2 or > 160 || input.Name.Trim().Length is < 2 or > 160 ||
-        !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email) || input.Password.Length < 12)
-        return Results.ValidationProblem(new Dictionary<string, string[]> { ["input"] = ["Provide a valid workspace, name, email and password of at least 12 characters."] });
-    if (await db.Members.AnyAsync(x => x.Email == email, ct)) return Results.Conflict(new { error = "Email already registered." });
+    if (await db.Members.AnyAsync(x => x.Email == email, ct)) return Results.Conflict(new { error = "Email already registered.", errors = new { email = new[] { "Email already registered." } } });
     var workspace = new Workspace { Name = input.WorkspaceName.Trim() };
     var member = new Member { WorkspaceId = workspace.Id, Name = input.Name.Trim(), Email = email, PasswordHash = "", Role = "admin" };
     member.PasswordHash = hasher.HashPassword(member, input.Password);
@@ -206,23 +203,23 @@ api.MapPost("/records/{kind}", async (string kind, CreateRecord input, ClaimsPri
     var role = user.FindFirstValue(ClaimTypes.Role) ?? "";
     if (!RecordKinds.CanCreate(kind.ToLowerInvariant(), role)) return Results.Forbid();
     if (RecordKinds.ValidateFields(kind.ToLowerInvariant(), input.Title, input.Description, input.Amount, input.Quantity) is { } createError)
-        return Results.BadRequest(new { error = createError });
+        return Results.ValidationProblem(new Dictionary<string, string[]> { [createError.Field] = [createError.Message] });
     if (RecordKinds.ValidateModuleFields(kind.ToLowerInvariant(), input.Code, input.ContactEmail, input.StartOn,
         input.EndOn, input.DueOn, input.OccurredOn, input.ReorderLevel) is { } moduleError)
-        return Results.BadRequest(new { error = moduleError });
+        return Results.ValidationProblem(new Dictionary<string, string[]> { [moduleError.Field] = [moduleError.Message] });
     if (RecordKinds.ValidateDetailFields(kind.ToLowerInvariant(), input.CostCenter, input.JobTitle, input.Reason,
         input.Unit, input.Phone, input.NeededOn, input.Category, input.Priority) is { } detailError)
-        return Results.BadRequest(new { error = detailError });
+        return Results.ValidationProblem(new Dictionary<string, string[]> { [detailError.Field] = [detailError.Message] });
     var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
     var code = input.Code?.Trim().ToUpperInvariant();
     if (code is not null && await db.Records.AnyAsync(x => x.WorkspaceId == workspace && x.Kind == kind.ToLowerInvariant() && x.Code == code, ct))
-        return Results.Conflict(new { error = "Code already exists in this module." });
+        return Results.Conflict(new { errors = new { code = new[] { "Code already exists in this module." } } });
     if (input.OwnerId is Guid owner && !await db.Members.AnyAsync(x => x.Id == owner && x.WorkspaceId == workspace, ct))
-        return Results.BadRequest(new { error = "Owner must belong to this workspace." });
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["ownerId"] = ["Owner must belong to this workspace."] });
     if (input.RelatedRecordId is Guid related &&
         (RecordKinds.RelatedKind(kind.ToLowerInvariant()) is not { } relatedKind ||
          !await db.Records.AnyAsync(x => x.Id == related && x.WorkspaceId == workspace && x.Kind == relatedKind, ct)))
-        return Results.BadRequest(new { error = "Related record must belong to this workspace and module." });
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["relatedRecordId"] = ["Related record must belong to this workspace and module."] });
     var record = OperationalRecordFactory.Create(kind);
     record.WorkspaceId = workspace; record.Title = input.Title.Trim(); record.Description = input.Description;
     record.Amount = input.Amount; record.Quantity = input.Quantity; record.RelatedRecordId = input.RelatedRecordId;
@@ -252,7 +249,7 @@ api.MapPatch("/records/{kind}/{id:guid}", async (string kind, Guid id, UpdateRec
     if (kind.Equals("product", StringComparison.OrdinalIgnoreCase) && input.Quantity != record.Quantity)
         return Results.BadRequest(new { error = "Use an inventory movement to change stock quantity." });
     if (RecordKinds.ValidateFields(kind.ToLowerInvariant(), input.Title, input.Description, input.Amount, input.Quantity) is { } updateError)
-        return Results.BadRequest(new { error = updateError });
+        return Results.ValidationProblem(new Dictionary<string, string[]> { [updateError.Field] = [updateError.Message] });
     var code = input.Code is null ? record.Code : input.Code.Trim().ToUpperInvariant();
     var contactEmail = input.ContactEmail is null ? record.ContactEmail : input.ContactEmail.Trim().ToLowerInvariant();
     var startOn = input.StartOn ?? record.StartOn; var endOn = input.EndOn ?? record.EndOn;
@@ -260,18 +257,18 @@ api.MapPatch("/records/{kind}/{id:guid}", async (string kind, Guid id, UpdateRec
     var reorderLevel = input.ReorderLevel ?? record.ReorderLevel;
     if (RecordKinds.ValidateModuleFields(kind.ToLowerInvariant(), code, contactEmail, startOn,
         endOn, dueOn, occurredOn, reorderLevel) is { } moduleError)
-        return Results.BadRequest(new { error = moduleError });
+        return Results.ValidationProblem(new Dictionary<string, string[]> { [moduleError.Field] = [moduleError.Message] });
     if (RecordKinds.ValidateDetailFields(kind.ToLowerInvariant(), input.CostCenter, input.JobTitle, input.Reason,
         input.Unit, input.Phone, input.NeededOn, input.Category, input.Priority) is { } detailError)
-        return Results.BadRequest(new { error = detailError });
+        return Results.ValidationProblem(new Dictionary<string, string[]> { [detailError.Field] = [detailError.Message] });
     if (code is not null && code != record.Code && await db.Records.AnyAsync(x => x.WorkspaceId == workspace && x.Kind == kind.ToLowerInvariant() && x.Code == code, ct))
-        return Results.Conflict(new { error = "Code already exists in this module." });
+        return Results.Conflict(new { errors = new { code = new[] { "Code already exists in this module." } } });
     if (input.OwnerId is Guid owner && !await db.Members.AnyAsync(x => x.Id == owner && x.WorkspaceId == workspace, ct))
-        return Results.BadRequest(new { error = "Owner must belong to this workspace." });
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["ownerId"] = ["Owner must belong to this workspace."] });
     if (input.RelatedRecordId is Guid related &&
         (RecordKinds.RelatedKind(kind.ToLowerInvariant()) is not { } relatedKind ||
          !await db.Records.AnyAsync(x => x.Id == related && x.WorkspaceId == workspace && x.Kind == relatedKind, ct)))
-        return Results.BadRequest(new { error = "Related record must belong to this workspace and module." });
+        return Results.ValidationProblem(new Dictionary<string, string[]> { ["relatedRecordId"] = ["Related record must belong to this workspace and module."] });
     if (input.Status != record.Status && (RecordKinds.RequiresApproval(kind.ToLowerInvariant()) || input.Status is "approved" or "rejected"))
         return Results.BadRequest(new { error = "Use the approval endpoint to change approval status." });
     if (!RecordKinds.CanSetStatus(kind.ToLowerInvariant(), record.Status, input.Status))

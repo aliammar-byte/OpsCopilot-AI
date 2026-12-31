@@ -19,6 +19,8 @@ type NotificationItem = {
 export class NotificationsPage implements OnDestroy {
   readonly notifications = signal<NotificationItem[]>([]);
   readonly error = signal('');
+  readonly notice = signal('');
+  readonly reading = signal<string | null>(null);
   private readonly connection: HubConnection;
   private reconnectTimer?: ReturnType<typeof setTimeout>;
   private destroyed = false;
@@ -60,9 +62,20 @@ export class NotificationsPage implements OnDestroy {
     });
   }
   markRead(id: string): void {
-    this.api
-      .post(`/notifications/${id}/read`, {})
-      .subscribe({ next: () => this.load(), error: (e) => this.error.set(errorMessage(e)) });
+    if (this.reading()) return;
+    this.reading.set(id);
+    this.error.set('');
+    this.api.post(`/notifications/${id}/read`, {}).subscribe({
+      next: () => {
+        this.reading.set(null);
+        this.notice.set('Notification marked read.');
+        this.load();
+      },
+      error: (e) => {
+        this.reading.set(null);
+        this.error.set(errorMessage(e));
+      },
+    });
   }
   ngOnDestroy(): void {
     this.destroyed = true;

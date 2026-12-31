@@ -80,15 +80,25 @@
       </div>
       <div class="chat-composer">
         <form class="chat-form" (ngSubmit)="ask()">
+          <label for="copilot-prompt"
+            >Question <span class="required-mark" aria-hidden="true">*</span></label
+          >
           <textarea
+            id="copilot-prompt"
             name="prompt"
             [(ngModel)]="prompt"
+            (blur)="promptTouched.set(true)"
+            [attr.aria-invalid]="promptError() ? 'true' : null"
+            [attr.aria-describedby]="promptError() ? 'copilot-prompt-error' : null"
             maxlength="2000"
             rows="2"
             placeholder="Ask about your workspace"
             aria-label="Ask Copilot"
             required
           ></textarea>
+          @if (promptError()) {
+            <p id="copilot-prompt-error" class="field-error" role="alert">{{ promptError() }}</p>
+          }
           <button mat-flat-button type="submit" [disabled]="busy() || !prompt.trim()">
             Send <span data-icon="arrow" aria-hidden="true"></span>
           </button>
@@ -105,14 +115,24 @@
       Create a task or prepare a purchase request. Purchases stay pending until approved.
     </p>
     <form class="flex gap-2" (ngSubmit)="plan()">
+      <label for="copilot-action"
+        >Action <span class="required-mark" aria-hidden="true">*</span></label
+      >
       <input
+        id="copilot-action"
         name="instruction"
         [(ngModel)]="actionInstruction"
+        (blur)="actionTouched.set(true)"
+        [attr.aria-invalid]="actionError() ? 'true' : null"
+        [attr.aria-describedby]="actionError() ? 'copilot-action-error' : null"
         maxlength="2000"
         placeholder="Prepare a purchase request for five chairs"
         aria-label="Action instruction"
         required
       />
+      @if (actionError()) {
+        <p id="copilot-action-error" class="field-error" role="alert">{{ actionError() }}</p>
+      }
       <button mat-flat-button type="submit" [disabled]="busy() || !actionInstruction.trim()">
         Generate
       </button>

@@ -29,9 +29,19 @@ export class AiStudio {
   readonly busy = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly promptTouched = signal(false);
+  readonly actionTouched = signal(false);
   private readonly messageLog = viewChild<ElementRef<HTMLElement>>('messageLog');
   prompt = '';
   actionInstruction = '';
+  promptError(): string {
+    return this.promptTouched() && !this.prompt.trim() ? 'Enter a question before sending.' : '';
+  }
+  actionError(): string {
+    return this.actionTouched() && !this.actionInstruction.trim()
+      ? 'Describe the action to prepare.'
+      : '';
+  }
   constructor(private readonly api: Api) {
     this.refresh();
     afterRenderEffect(() => {
@@ -52,6 +62,7 @@ export class AiStudio {
     });
   }
   open(id: string): void {
+    if (this.busy()) return;
     this.current.set(id);
     this.busy.set(true);
     this.api.get<Message[]>(`/ai/conversations/${id}`).subscribe({
@@ -67,15 +78,14 @@ export class AiStudio {
     this.messages.set([]);
   }
   ask(): void {
-    if (!this.prompt.trim()) return;
+    if (this.busy()) return;
+    if (!this.prompt.trim()) {
+      this.error.set('Enter a question about your workspace.');
+      return;
+    }
     const message = this.prompt.trim();
     this.busy.set(true);
     this.error.set('');
-    this.prompt = '';
-    this.messages.update((x) => [
-      ...x,
-      { id: crypto.randomUUID(), role: 'user', content: message },
-    ]);
     this.api
       .post<{ conversationId: string; answer: string }>('/ai/ask', {
         conversationId: this.current(),
@@ -83,9 +93,12 @@ export class AiStudio {
       })
       .subscribe({
         next: (x) => {
+          this.prompt = '';
+          this.promptTouched.set(false);
           this.current.set(x.conversationId);
           this.messages.update((items) => [
             ...items,
+            { id: crypto.randomUUID(), role: 'user', content: message },
             { id: crypto.randomUUID(), role: 'assistant', content: x.answer },
           ]);
           this.busy.set(false);
@@ -95,7 +108,11 @@ export class AiStudio {
       });
   }
   plan(): void {
-    if (!this.actionInstruction.trim()) return;
+    if (this.busy()) return;
+    if (!this.actionInstruction.trim()) {
+      this.error.set('Describe the action to prepare.');
+      return;
+    }
     this.busy.set(true);
     this.error.set('');
     this.api
@@ -106,6 +123,7 @@ export class AiStudio {
       .subscribe({
         next: () => {
           this.actionInstruction = '';
+          this.actionTouched.set(false);
           this.busy.set(false);
           this.notice.set('Proposal prepared. Review it before execution.');
           this.refresh();
@@ -114,6 +132,7 @@ export class AiStudio {
       });
   }
   execute(id: string): void {
+    if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
     this.api.post<{ kind: string; status: string }>(`/ai/proposals/${id}/execute`, {}).subscribe({

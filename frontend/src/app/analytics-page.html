@@ -50,14 +50,31 @@
               }
             </select></label
           ><label
-            >Change in units<input name="delta" type="number" [(ngModel)]="delta" required /></label
+            >Change in units <span class="required-mark" aria-hidden="true">*</span
+            ><input
+              id="movement-delta"
+              name="delta"
+              type="number"
+              [(ngModel)]="delta"
+              (blur)="movementTouched.set(true)"
+              [attr.aria-invalid]="deltaError() ? 'true' : null"
+              [attr.aria-describedby]="deltaError() ? 'movement-delta-error' : null"
+              required
+            />
+            @if (deltaError()) {
+              <small id="movement-delta-error" class="field-error" role="alert">{{
+                deltaError()
+              }}</small>
+            }</label
           ><label
             >Reason<select name="reason" [(ngModel)]="reason">
               <option value="consumption">Consumption</option>
               <option value="restock">Restock</option>
               <option value="adjustment">Adjustment</option>
             </select></label
-          ><button mat-flat-button [disabled]="!productId">Save movement</button>
+          ><button mat-flat-button [disabled]="!productId || busy()">
+            {{ busy() ? 'Working…' : 'Save movement' }}
+          </button>
         </form>
       </section>
     }
@@ -65,7 +82,7 @@
   <div class="grid gap-5 lg:grid-cols-2">
     <section class="panel p-5">
       <h2>Inventory forecast</h2>
-      <button mat-stroked-button (click)="predict()" [disabled]="!productId">
+      <button mat-stroked-button (click)="predict()" [disabled]="!productId || busy()">
         Forecast selected product
       </button>
       @if (forecast(); as data) {

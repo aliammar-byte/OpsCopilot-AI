@@ -22,8 +22,10 @@ public static class AnalyticsEndpoints
         api.MapPost("/inventory/{id:guid}/movements", async (Guid id, AddMovement input, ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
         {
             if (!user.IsInRole("admin") && !user.IsInRole("manager")) return Results.Forbid();
-            if (input.Delta is < -100000 or > 100000 or 0 || input.Reason is not ("consumption" or "restock" or "adjustment"))
-                return Results.BadRequest(new { error = "Invalid movement." });
+            if (input.Delta is < -100000 or > 100000 or 0)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["delta"] = ["Change must be a nonzero whole number within 100,000 units."] });
+            if (input.Reason is not ("consumption" or "restock" or "adjustment"))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["reason"] = ["Select consumption, restock, or adjustment."] });
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
             var member = Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
             var movementId = Guid.NewGuid();

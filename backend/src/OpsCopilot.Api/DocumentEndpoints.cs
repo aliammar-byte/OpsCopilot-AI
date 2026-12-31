@@ -50,13 +50,17 @@ public static class DocumentEndpoints
             var member = Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
             var fileName = Path.GetFileName(file.FileName);
             var extension = Path.GetExtension(fileName).ToLowerInvariant();
-            if (fileName.Length is < 1 or > 255 || extension is not (".txt" or ".pdf" or ".docx") || file.Length is < 1 or > 2_000_000)
-                return Results.BadRequest(new { error = "Upload a TXT, PDF, or DOCX file up to 2 MB." });
+            if (fileName.Length is < 1 or > 255 || file.Length < 1)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["file"] = ["Choose a nonempty document with a valid filename."] });
+            if (extension is not (".txt" or ".pdf" or ".docx"))
+                return Results.Problem("Upload a TXT, PDF, or DOCX file.", statusCode: 415);
+            if (file.Length > 2_000_000)
+                return Results.Problem("The document must be 2 MB or smaller.", statusCode: 413);
             try
             {
                 await using var stream = new MemoryStream();
                 await file.CopyToAsync(stream, ct);
-                if (stream.Length > 2_000_000) return Results.BadRequest(new { error = "File is too large." });
+                if (stream.Length > 2_000_000) return Results.Problem("The document must be 2 MB or smaller.", statusCode: 413);
                 var content = stream.ToArray();
                 var text = await extractor.ExtractAsync(fileName, content, ct);
                 var parts = TextChunks.Split(text);
@@ -90,7 +94,7 @@ public static class DocumentEndpoints
         api.MapPost("/documents/ask", async (DocumentQuestion input, ClaimsPrincipal user, OpsDbContext db,
             IEmbeddingProvider embeddings, IVectorIndex index, IChatProvider chat, AiQuotaService quota, ILogger<Program> logger, CancellationToken ct) =>
         {
-            if (string.IsNullOrWhiteSpace(input.Question) || input.Question.Length > 2000) return Results.BadRequest(new { error = "Question must contain 1 to 2000 characters." });
+            if (string.IsNullOrWhiteSpace(input.Question) || input.Question.Length > 2000) return Results.ValidationProblem(new Dictionary<string, string[]> { ["question"] = ["Question must contain 1 to 2000 characters."] });
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
             var member = Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
             if (!await quota.ReserveAsync(workspace, user.IsInRole("demo"), ct))

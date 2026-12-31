@@ -15,6 +15,7 @@ export class ReportsPage {
   readonly aiSummary = signal('');
   readonly busy = signal(false);
   readonly error = signal('');
+  readonly notice = signal('');
   constructor(private readonly api: Api) {
     this.load();
   }
@@ -28,6 +29,7 @@ export class ReportsPage {
     return Math.max(1, ...(this.summary()?.counts.map((x) => x.count) ?? []));
   }
   export(format: 'pdf' | 'xlsx'): void {
+    if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
     this.api.download(`/reports/export?format=${format}`).subscribe({
@@ -39,17 +41,20 @@ export class ReportsPage {
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
         this.busy.set(false);
+        this.notice.set(`${format.toUpperCase()} report downloaded.`);
       },
       error: (e) => this.fail(e),
     });
   }
   generate(): void {
+    if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
     this.api.post<{ summary: string }>('/reports/ai-summary', {}).subscribe({
       next: (x) => {
         this.aiSummary.set(x.summary);
         this.busy.set(false);
+        this.notice.set('Summary generated.');
       },
       error: (e) => this.fail(e),
     });

@@ -45,7 +45,8 @@ public static class WorkspaceEndpoints
         api.MapPatch("/workspace", async (ChangeWorkspace input, ClaimsPrincipal user, OpsDbContext db, IDistributedCache cache, ILogger<Program> logger, CancellationToken ct) =>
         {
             if (!user.IsInRole("admin")) return Results.Forbid();
-            if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Trim().Length > 160) return Results.BadRequest(new { error = "Workspace name must contain 1 to 160 characters." });
+            if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Trim().Length is < 2 or > 160)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["name"] = ["Workspace name must contain 2 to 160 characters."] });
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
             var entity = await db.Workspaces.SingleAsync(x => x.Id == workspace, ct);
             entity.Name = input.Name.Trim(); await db.SaveChangesAsync(ct);
@@ -66,14 +67,10 @@ public static class WorkspaceEndpoints
         api.MapPost("/members", async (AddMember input, ClaimsPrincipal user, OpsDbContext db, IPasswordHasher<Member> hasher, CancellationToken ct) =>
         {
             if (!user.IsInRole("admin")) return Results.Forbid();
-            if (string.IsNullOrWhiteSpace(input.Name) || string.IsNullOrWhiteSpace(input.Email) ||
-                string.IsNullOrWhiteSpace(input.Password) || string.IsNullOrWhiteSpace(input.Role))
-                return Results.BadRequest(new { error = "Name, email, password and role are required." });
+            var errors = InputValidation.Member(input);
+            if (errors.Count > 0) return Results.ValidationProblem(errors);
             var email = input.Email.Trim().ToLowerInvariant();
-            if (input.Name.Trim().Length is < 2 or > 160 || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email) ||
-                input.Password.Length < 12 || input.Role is not ("admin" or "manager" or "member"))
-                return Results.BadRequest(new { error = "Invalid member fields." });
-            if (await db.Members.AnyAsync(x => x.Email == email, ct)) return Results.Conflict(new { error = "Email already registered." });
+            if (await db.Members.AnyAsync(x => x.Email == email, ct)) return Results.Conflict(new { error = "Email already registered.", errors = new { email = new[] { "Email already registered." } } });
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
             var member = new Member { WorkspaceId = workspace, Name = input.Name.Trim(), Email = email, Role = input.Role, PasswordHash = "" };
             member.PasswordHash = hasher.HashPassword(member, input.Password);
@@ -85,7 +82,8 @@ public static class WorkspaceEndpoints
         api.MapPatch("/members/{id:guid}", async (Guid id, ChangeMember input, ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
         {
             if (!user.IsInRole("admin")) return Results.Forbid();
-            if (input.Role is not ("admin" or "manager" or "member")) return Results.BadRequest(new { error = "Invalid role." });
+            if (input.Role is not ("admin" or "manager" or "member"))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["role"] = ["Select admin, manager, or member."] });
             var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
             var member = await db.Members.SingleOrDefaultAsync(x => x.Id == id && x.WorkspaceId == workspace, ct);
             if (member is null) return Results.NotFound();

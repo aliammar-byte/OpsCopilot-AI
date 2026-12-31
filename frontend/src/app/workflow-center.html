@@ -14,7 +14,11 @@
   <section class="panel p-5">
     <h2>Generate from an instruction</h2>
     <form class="flex flex-wrap gap-2" (ngSubmit)="generate()">
+      <label for="workflow-instruction"
+        >Instruction <span class="required-mark" aria-hidden="true">*</span></label
+      >
       <input
+        id="workflow-instruction"
         class="min-w-56 flex-1"
         name="instruction"
         [(ngModel)]="instruction"
@@ -28,10 +32,22 @@
   <section class="panel p-5">
     <h2>Visual rule builder</h2>
     <p class="muted">Create a draft, then enable it after review.</p>
-    <form (ngSubmit)="create()">
+    <form (ngSubmit)="create()" novalidate>
       <label
-        >Workflow name<input name="title" [(ngModel)]="title" maxlength="160" required
+        >Workflow name <span class="required-mark" aria-hidden="true">*</span
+        ><input
+          id="workflow-title"
+          name="title"
+          [(ngModel)]="title"
+          maxlength="160"
+          required
+          (blur)="touch('title')"
+          [attr.aria-invalid]="fieldError('title') ? 'true' : null"
+          [attr.aria-describedby]="fieldError('title') ? 'workflow-title-error' : null"
       /></label>
+      @if (fieldError('title')) {
+        <p id="workflow-title-error" class="field-error" role="alert">{{ fieldError('title') }}</p>
+      }
       <div class="grid gap-3 md:grid-cols-3">
         <label class="workflow-step"
           >1 · Trigger<select name="trigger" [(ngModel)]="trigger">
@@ -46,38 +62,102 @@
           </select></label
         >
         <label class="workflow-step"
-          >3 · Action<select name="action" [(ngModel)]="action">
+          >3 · Action<select
+            id="workflow-action"
+            name="action"
+            [(ngModel)]="action"
+            (blur)="touch('action')"
+            [attr.aria-invalid]="fieldError('action') ? 'true' : null"
+            [attr.aria-describedby]="fieldError('action') ? 'workflow-action-error' : null"
+          >
             <option value="prepare_purchase">Prepare purchase</option>
             <option value="create_task">Create task</option>
             <option value="notify">Notify managers</option>
           </select></label
         >
       </div>
+      @if (fieldError('action')) {
+        <p id="workflow-action-error" class="field-error" role="alert">
+          {{ fieldError('action') }}
+        </p>
+      }
       <div class="mt-4 grid gap-3 md:grid-cols-4">
         @if (trigger === 'schedule') {
           <label
-            >Quartz cron<input name="cron" [(ngModel)]="cron" required placeholder="0 0 9 ? * MON"
-          /></label>
+            >Quartz cron <span class="required-mark" aria-hidden="true">*</span
+            ><input
+              id="workflow-cron"
+              name="cron"
+              [(ngModel)]="cron"
+              required
+              placeholder="0 0 9 ? * MON"
+              (blur)="touch('cron')"
+              [attr.aria-invalid]="fieldError('cron') ? 'true' : null"
+              [attr.aria-describedby]="fieldError('cron') ? 'workflow-cron-error' : null"
+            />
+            @if (fieldError('cron')) {
+              <small id="workflow-cron-error" class="field-error" role="alert">{{
+                fieldError('cron')
+              }}</small>
+            }
+          </label>
         }
-        <label>Time zone<input name="timeZone" [(ngModel)]="timeZone" required /></label
+        <label
+          >Time zone <span class="required-mark" aria-hidden="true">*</span
+          ><input
+            id="workflow-timeZone"
+            name="timeZone"
+            [(ngModel)]="timeZone"
+            required
+            (blur)="touch('timeZone')"
+            [attr.aria-invalid]="fieldError('timeZone') ? 'true' : null"
+            [attr.aria-describedby]="fieldError('timeZone') ? 'workflow-timeZone-error' : null"
+          />
+          @if (fieldError('timeZone')) {
+            <small id="workflow-timeZone-error" class="field-error" role="alert">{{
+              fieldError('timeZone')
+            }}</small>
+          }</label
         ><label
           >{{ condition === 'low_stock' ? 'Units below' : 'Hours overdue'
           }}<input
+            id="workflow-threshold"
             name="threshold"
             type="number"
             min="1"
             max="10000"
             [(ngModel)]="threshold"
-            required /></label
+            (blur)="touch('threshold')"
+            [attr.aria-invalid]="fieldError('threshold') ? 'true' : null"
+            [attr.aria-describedby]="fieldError('threshold') ? 'workflow-threshold-error' : null"
+            required
+          />
+          @if (fieldError('threshold')) {
+            <small id="workflow-threshold-error" class="field-error" role="alert">{{
+              fieldError('threshold')
+            }}</small>
+          }</label
         ><label
           >Daily run limit<input
+            id="workflow-maxRunsPerDay"
             name="maxRuns"
             type="number"
             min="1"
             max="24"
             [(ngModel)]="maxRunsPerDay"
+            (blur)="touch('maxRunsPerDay')"
+            [attr.aria-invalid]="fieldError('maxRunsPerDay') ? 'true' : null"
+            [attr.aria-describedby]="
+              fieldError('maxRunsPerDay') ? 'workflow-maxRunsPerDay-error' : null
+            "
             required
-        /></label>
+          />
+          @if (fieldError('maxRunsPerDay')) {
+            <small id="workflow-maxRunsPerDay-error" class="field-error" role="alert">{{
+              fieldError('maxRunsPerDay')
+            }}</small>
+          }
+        </label>
       </div>
       <button mat-flat-button [disabled]="busy()">
         {{ editingId ? 'Save draft' : 'Create draft' }}

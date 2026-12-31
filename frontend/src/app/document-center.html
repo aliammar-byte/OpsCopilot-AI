@@ -15,7 +15,11 @@
       <p class="muted">TXT, PDF or DOCX, up to 2 MB and 24 text chunks.</p>
       <div class="upload-zone">
         <span class="stat-icon" data-icon="knowledge" aria-hidden="true"></span>
+        <label for="document-file"
+          >Document <span class="required-mark" aria-hidden="true">*</span></label
+        >
         <input
+          id="document-file"
           type="file"
           accept=".txt,.pdf,.docx"
           (change)="choose($event)"
@@ -40,16 +44,26 @@
     </section>
     <section class="panel p-5">
       <h2>Ask a document question</h2>
-      <form class="flex gap-2" (ngSubmit)="ask()">
+      <form class="flex gap-2" (ngSubmit)="ask()" novalidate>
+        <label for="document-question"
+          >Question <span class="required-mark" aria-hidden="true">*</span></label
+        >
         <input
+          id="document-question"
           name="question"
           [(ngModel)]="question"
+          (blur)="questionTouched.set(true)"
+          [attr.aria-invalid]="questionError() ? 'true' : null"
+          [attr.aria-describedby]="questionError() ? 'document-question-error' : null"
           maxlength="2000"
           placeholder="What does the travel policy say?"
           aria-label="Document question"
           required
         /><button mat-flat-button [disabled]="busy()">Ask</button>
       </form>
+      @if (questionError()) {
+        <p id="document-question-error" class="field-error" role="alert">{{ questionError() }}</p>
+      }
       @if (busy()) {
         <p class="loading-note mt-3" role="status">
           <span class="spinner" aria-hidden="true"></span> Searching…
