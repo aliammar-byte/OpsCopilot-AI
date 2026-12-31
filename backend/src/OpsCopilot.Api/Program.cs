@@ -105,6 +105,9 @@ static string RateLimitClient(HttpContext context, string? trustedKey)
 }
 builder.Services.AddRateLimiter(options =>
 {
+    options.AddPolicy("imports", context => RateLimitPartition.GetFixedWindowLimiter(
+        RateLimitClient(context, proxyKey), _ => new FixedWindowRateLimiterOptions
+        { PermitLimit = builder.Environment.IsEnvironment("Testing") ? 1000 : 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(
         RateLimitClient(context, proxyKey), _ => new FixedWindowRateLimiterOptions
         { PermitLimit = builder.Environment.IsEnvironment("Testing") ? 1000 : 30, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -197,43 +200,8 @@ api.MapGet("/records/{kind}", async (string kind, string? search, string? status
     var items = await query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Skip((current - 1) * size).Take(size).ToListAsync(ct);
     return Results.Ok(new { items, total, page = current, pageSize = size });
 });
-api.MapPost("/records/{kind}", async (string kind, CreateRecord input, ClaimsPrincipal user, OpsDbContext db, WorkflowRunner workflows, ILogger<Program> logger, CancellationToken ct) =>
-{
-    if (!RecordKinds.Allowed.Contains(kind)) return Results.NotFound();
-    var role = user.FindFirstValue(ClaimTypes.Role) ?? "";
-    if (!RecordKinds.CanCreate(kind.ToLowerInvariant(), role)) return Results.Forbid();
-    if (RecordKinds.ValidateFields(kind.ToLowerInvariant(), input.Title, input.Description, input.Amount, input.Quantity) is { } createError)
-        return Results.ValidationProblem(new Dictionary<string, string[]> { [createError.Field] = [createError.Message] });
-    if (RecordKinds.ValidateModuleFields(kind.ToLowerInvariant(), input.Code, input.ContactEmail, input.StartOn,
-        input.EndOn, input.DueOn, input.OccurredOn, input.ReorderLevel) is { } moduleError)
-        return Results.ValidationProblem(new Dictionary<string, string[]> { [moduleError.Field] = [moduleError.Message] });
-    if (RecordKinds.ValidateDetailFields(kind.ToLowerInvariant(), input.CostCenter, input.JobTitle, input.Reason,
-        input.Unit, input.Phone, input.NeededOn, input.Category, input.Priority) is { } detailError)
-        return Results.ValidationProblem(new Dictionary<string, string[]> { [detailError.Field] = [detailError.Message] });
-    var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
-    var code = input.Code?.Trim().ToUpperInvariant();
-    if (code is not null && await db.Records.AnyAsync(x => x.WorkspaceId == workspace && x.Kind == kind.ToLowerInvariant() && x.Code == code, ct))
-        return Results.Conflict(new { errors = new { code = new[] { "Code already exists in this module." } } });
-    if (input.OwnerId is Guid owner && !await db.Members.AnyAsync(x => x.Id == owner && x.WorkspaceId == workspace, ct))
-        return Results.ValidationProblem(new Dictionary<string, string[]> { ["ownerId"] = ["Owner must belong to this workspace."] });
-    if (input.RelatedRecordId is Guid related &&
-        (RecordKinds.RelatedKind(kind.ToLowerInvariant()) is not { } relatedKind ||
-         !await db.Records.AnyAsync(x => x.Id == related && x.WorkspaceId == workspace && x.Kind == relatedKind, ct)))
-        return Results.ValidationProblem(new Dictionary<string, string[]> { ["relatedRecordId"] = ["Related record must belong to this workspace and module."] });
-    var record = OperationalRecordFactory.Create(kind);
-    record.WorkspaceId = workspace; record.Title = input.Title.Trim(); record.Description = input.Description;
-    record.Amount = input.Amount; record.Quantity = input.Quantity; record.RelatedRecordId = input.RelatedRecordId;
-    record.Code = code; record.ContactEmail = input.ContactEmail?.Trim().ToLowerInvariant(); record.StartOn = input.StartOn;
-    record.EndOn = input.EndOn; record.DueOn = input.DueOn; record.OccurredOn = input.OccurredOn; record.ReorderLevel = input.ReorderLevel;
-    RecordDetailsDto.From(kind, input).ApplyTo(record);
-    record.OwnerId = role is "demo" or "member" ? Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!) : input.OwnerId;
-    record.Status = RecordKinds.RequiresApproval(kind.ToLowerInvariant()) ? "pending" : "open";
-    db.Records.Add(record); db.AuditEvents.Add(new AuditEvent { WorkspaceId = workspace, ActorId = Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!), Action = "record.created", RecordId = record.Id });
-    await db.SaveChangesAsync(ct);
-    try { await workflows.HandleRecordCreatedAsync(workspace, record.Kind, record.Id, ct); }
-    catch (Exception error) when (error is not OperationCanceledException) { logger.LogError(error, "Record created but event workflow dispatch failed for {RecordId}", record.Id); }
-    return Results.Created($"/api/records/{kind}/{record.Id}", record);
-});
+api.MapPost("/records/{kind}", (string kind, CreateRecord input, ClaimsPrincipal user, OpsDbContext db, WorkflowRunner workflows, ILogger<Program> logger, CancellationToken ct) =>
+    RecordCreation.CreateAsync(kind, input, user, db, workflows, logger, ct));
 api.MapPatch("/records/{kind}/{id:guid}", async (string kind, Guid id, UpdateRecord input, ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
 {
     if (!RecordKinds.Allowed.Contains(kind)) return Results.NotFound();
@@ -345,6 +313,7 @@ api.MapNotificationEndpoints();
 api.MapReportEndpoints();
 api.MapWorkspaceEndpoints();
 api.MapAnalyticsEndpoints();
+api.MapImportEndpoints();
 app.MapHub<NotificationHub>("/hubs/notifications");
 app.Run();
 public partial class Program;

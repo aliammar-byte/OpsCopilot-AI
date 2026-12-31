@@ -1,3 +1,4 @@
+import { ImportCenter } from './import-center';
 import { Component, signal } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Subscription } from 'rxjs';
@@ -49,6 +50,7 @@ type Dashboard = {
   selector: 'app-root',
   imports: [
     FormsModule,
+    ImportCenter,
     AiStudio,
     DocumentCenter,
     WorkflowCenter,

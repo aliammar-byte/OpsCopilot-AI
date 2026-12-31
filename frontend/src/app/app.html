@@ -467,6 +467,9 @@
               </div>
             </div>
             @if (canCreateKind()) {
+              @defer {
+                <app-import-center [kind]="selected()" (finished)="select(selected())" />
+              }
               <section class="panel create-panel">
                 <h2>{{ editingId ? 'Edit' : 'Add' }} {{ selected() }}</h2>
                 <form class="record-form" (ngSubmit)="create()" novalidate>

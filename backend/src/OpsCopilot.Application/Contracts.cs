@@ -20,6 +20,8 @@ public static class RecordKinds
             return new("title", "Title is required and must be at most 200 characters.");
         if (description?.Length > 4000) return new("description", "Description must be at most 4000 characters.");
         if (amount < 0) return new("amount", "Amount cannot be negative.");
+        if (amount is not null && (amount > 9999999999999999.99m || decimal.Round(amount.Value, 2) != amount))
+            return new("amount", "Amount must fit 16 integer digits and at most two decimal places.");
         if (quantity < 0) return new("quantity", "Quantity cannot be negative.");
         if (amount is not null && kind is not ("expense" or "purchase" or "product"))
             return new("amount", "Amount is not valid for this module.");

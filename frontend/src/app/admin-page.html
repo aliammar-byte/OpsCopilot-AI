@@ -9,6 +9,27 @@
   @if (notice()) {
     <p class="success" role="status">{{ notice() }}</p>
   }
+  <section class="panel p-5 space-y-3" aria-labelledby="company-api-title">
+    <h2 id="company-api-title">Company API connections</h2>
+    <p>
+      Connect company software through the authenticated REST API. Create a dedicated member below
+      for each connection and grant only the role it needs. Passwords are hashed; access can be
+      revoked by deactivating that member.
+    </p>
+    <p>
+      Use a member role for personal tasks and approval requests. Manager access is needed for
+      master data imports and should be granted only to trusted company systems.
+    </p>
+    <p>
+      Authenticate at <code>POST /api/auth/login</code>, then send the returned bearer token to
+      <code>GET /api/integrations/capabilities</code> and <code>POST /api/imports/execute</code>.
+      Keep credentials in your company's secret store. Never embed them in browser code.
+    </p>
+    <p>
+      Imports accept at most 50 rows per request. Preserve each source ID when retrying. This is an
+      authenticated REST integration; no third-party connector or MCP compatibility is claimed.
+    </p>
+  </section>
   <section class="panel p-5">
     <h2>Workspace</h2>
     <form class="flex flex-wrap gap-2" (ngSubmit)="saveWorkspace()" novalidate>

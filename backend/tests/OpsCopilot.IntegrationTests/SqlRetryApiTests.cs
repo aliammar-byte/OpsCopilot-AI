@@ -23,6 +23,34 @@ public sealed class SqlRetryApiTests
 
     [SqlServerFact]
     [Trait("Category", "SqlServer")]
+    public async Task ImportsSurviveLostCommitAcknowledgementAndConcurrentReplay()
+    {
+        await using var fixture = await SqlRetryFixture.CreateAsync();
+        using var client = fixture.Factory.CreateClient();
+        var workspace = new Workspace { Name = "Import retry probe" };
+        var member = new Member { WorkspaceId = workspace.Id, Email = $"import-sql-{Guid.NewGuid():N}@example.test", Name = "Import Tester", PasswordHash = "unused", Role = "admin" };
+        await using (var db = fixture.NewDb())
+        {
+            db.Workspaces.Add(workspace); db.Members.Add(member); await db.SaveChangesAsync();
+        }
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthTokens.Access(member, SigningKey));
+        var body = new { version = 1, rows = new[] { new { kind = "task", externalId = "durable-1", data = new { title = "Once only" } } } };
+        fixture.Factory.Fault.Arm();
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/imports/execute", body)).StatusCode);
+        Assert.Equal(1, fixture.Factory.Fault.Injected);
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => client.PostAsJsonAsync("/api/imports/execute", body)));
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        var fresh = new { version = 1, rows = new[] { new { kind = "task", externalId = "concurrent-new", data = new { title = "Concurrent first creation" } } } };
+        var firstCreates = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => client.PostAsJsonAsync("/api/imports/execute", fresh)));
+        Assert.All(firstCreates, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+        await using var verified = fixture.NewDb();
+        Assert.Equal(2, await verified.Records.CountAsync(x => x.WorkspaceId == workspace.Id));
+        Assert.Equal(2, await verified.AuditEvents.CountAsync(x => x.WorkspaceId == workspace.Id && x.Action == "record.created"));
+        Assert.Equal(2, await verified.AuditEvents.CountAsync(x => x.WorkspaceId == workspace.Id && x.Action.StartsWith("import.")));
+    }
+
+    [SqlServerFact]
+    [Trait("Category", "SqlServer")]
     public async Task AmbiguousCommitDoesNotDuplicateInventoryApprovalOrAiAction()
     {
         await using var fixture = await SqlRetryFixture.CreateAsync();

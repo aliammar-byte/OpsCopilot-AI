@@ -184,3 +184,7 @@ PROGRESS.md                              State and blockers
 ## License and author
 
 Copyright 2026 Ali Ammar. No redistribution license has been granted.
+
+### Bulk data import and company REST integration
+
+Operational module pages offer CSV/JSON v1 templates, preview, imports in batches of 50, progress and result downloads. Source IDs provide durable replay protection; updates remain explicit normal edit operations. Mixed files support source-ID relationships. Administration explains dedicated company API connections. See [the format, limits, fields and client example](docs/imports.md).

@@ -23,3 +23,14 @@ Update 2026-12-30: all 13 browser journeys passed together with local Ollama and
 | Zero mandatory cost deployment | Implemented | The managed demo targets Pages, Render Free, Azure SQL free tier, Upstash Free, Qdrant Cloud Free, Workers AI Free, and daily Cron Trigger. Azure SQL Free is provisioned: 14 migrations, restricted runtime DML, TLS, persistence, and cross-tenant API checks passed. Pages proxy and Worker bundles passed dry-run builds; 512-MiB API container reached 138.3-MiB peak during a live browser journey. Render and other managed providers plus the public route remain unverified. Frequent schedules and continuous availability are not guaranteed within free allowances. See `docs/deployment.md`. |
 
 The typed hierarchy keeps a shared TPH table for API compatibility. The SQL Server migrations pass locally; managed-provider connectivity and a public route still need live verification.
+
+## Bulk import and company integration (2026-12-31)
+
+| Requirement | Status | Evidence |
+| --- | --- | --- |
+| CSV/JSON module and mixed workspace operational imports | Verified locally | Ten module cases, both template formats, parser tests and mixed relationship test; shared normal creation handler preserves approval and tenant rules. Document binaries retain Knowledge base upload. |
+| Templates, formats, limits and responsive import interface | Verified locally | Versioned templates, inline field reference, 2 MiB/1,000-row file limits, 50-row execution batches, 60-second cancellation bound, desktop/mobile template/import/error-correction journeys. |
+| Duplicate prevention, permissions, audit/workflow dispatch and retries | Verified locally | Real SQL lost-commit/concurrent-create/concurrent-replay test; unchanged source IDs replay, changed payloads conflict; member/tenant/revocation tests; one event execution/notification after replay. |
+| Company integration | Verified locally | Authenticated REST capabilities/import API with dedicated member management, password hashing, role permissions, active-membership revocation and request limiting. No external connector or MCP compatibility claimed. |
+| Import performance | Measured locally | 200 synthetic tasks, four sequential batches: 1,480-ms creation, 378-ms replay, exactly 200 persisted. Hosted latency/cold starts unverified. |
+| Final affected regression | Verified locally | 48 unit + 63 integration (including 12 real SQL), 20 browser passed and 1 unrelated opt-in skipped; 406.02-kB initial bundle; TypeScript, Prettier, .NET whitespace/Release checks and API Docker build/start/health passed. |

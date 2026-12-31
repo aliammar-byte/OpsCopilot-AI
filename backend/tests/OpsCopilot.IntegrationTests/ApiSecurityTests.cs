@@ -908,6 +908,144 @@ public sealed class ApiSecurityTests : IClassFixture<ApiFactory>
         Assert.Equal(1, dashboard.GetProperty("lowStock").GetInt32());
     }
 
+    [Theory]
+    [InlineData("department")]
+    [InlineData("employee")]
+    [InlineData("leave")]
+    [InlineData("product")]
+    [InlineData("supplier")]
+    [InlineData("purchase")]
+    [InlineData("expense")]
+    [InlineData("task")]
+    [InlineData("policy")]
+    [InlineData("document")]
+    public async Task ImportPersistsAndReplaysWithoutDuplication(string kind)
+    {
+        var email = $"import-{Guid.NewGuid():N}@example.test";
+        await Register(email);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await Login(email));
+        foreach (var format in new[] { "csv", "json" })
+        {
+            var template = await client.GetAsync($"/api/imports/template/{kind}/{format}");
+            Assert.Equal(HttpStatusCode.OK, template.StatusCode);
+            var preview = await client.PostAsync($"/api/imports/preview/{format}", new ByteArrayContent(await template.Content.ReadAsByteArrayAsync()));
+            Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+            Assert.Equal(kind, (await preview.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("rows")[0].GetProperty("kind").GetString());
+        }
+        var invalid = await client.PostAsJsonAsync("/api/imports/execute", new { version = 1, rows = new[] { new { kind, externalId = "invalid", data = new { title = "" } } } });
+        Assert.Equal(400, (await invalid.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("results")[0].GetProperty("status").GetInt32());
+        var body = new { version = 1, rows = new[] { new { kind, externalId = "source-1", data = new { title = "Imported record" } } } };
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var response = await client.PostAsJsonAsync("/api/imports/execute", body);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.InRange(result.GetProperty("results")[0].GetProperty("status").GetInt32(), 200, 201);
+        }
+        var records = await client.GetFromJsonAsync<JsonElement>($"/api/records/{kind}");
+        Assert.Equal(1, records.GetProperty("total").GetInt32());
+        Assert.Equal(kind is "leave" or "purchase" or "expense" ? "pending" : "open", records.GetProperty("items")[0].GetProperty("status").GetString());
+        var changed = await client.PostAsJsonAsync("/api/imports/execute", new { version = 1, rows = new[] { new { kind, externalId = "source-1", data = new { title = "Changed" } } } });
+        Assert.Equal(409, (await changed.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("results")[0].GetProperty("status").GetInt32());
+    }
+
+    [Fact]
+    public async Task MixedImportResolvesReferencesAndPreservesPartialFailures()
+    {
+        var email = $"mixed-import-{Guid.NewGuid():N}@example.test";
+        await Register(email);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await Login(email));
+        var response = await client.PostAsJsonAsync("/api/imports/execute", new
+        {
+            version = 1,
+            rows = new object[] {
+                new { kind = "employee", externalId = "person", relatedExternalId = "dept", data = new { title = "Person" } },
+                new { kind = "department", externalId = "dept", data = new { title = "Department" } },
+                new { kind = "task", externalId = "bad", data = new { title = "" } }
+            }
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var results = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("results").EnumerateArray().ToArray();
+        Assert.Equal(2, results.Count(x => x.GetProperty("status").GetInt32() == 201));
+        Assert.Equal(1, results.Count(x => x.GetProperty("status").GetInt32() == 400));
+        var employee = await client.GetFromJsonAsync<JsonElement>("/api/records/employee");
+        Assert.NotEqual(Guid.Empty, employee.GetProperty("items")[0].GetProperty("relatedRecordId").GetGuid());
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/integrations/capabilities")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ImportRejectsForeignRelationshipsAndUnknownServerFields()
+    {
+        var first = $"import-owner-{Guid.NewGuid():N}@example.test";
+        var second = $"import-other-{Guid.NewGuid():N}@example.test";
+        await Register(first); await Register(second);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await Login(second));
+        var supplier = await client.PostAsJsonAsync("/api/records/supplier", new { title = "Foreign supplier" });
+        var foreign = (await supplier.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await Login(first));
+        var rejected = await client.PostAsJsonAsync("/api/imports/execute", new { version = 1, rows = new[] { new { kind = "product", externalId = "foreign", data = new { title = "Invalid relationship", relatedRecordId = foreign } } } });
+        Assert.Equal(400, (await rejected.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("results")[0].GetProperty("status").GetInt32());
+        var forbidden = await client.PostAsJsonAsync("/api/imports/execute", new { version = 1, rows = new[] { new { kind = "purchase", externalId = "unsafe", data = new { title = "Unsafe", status = "approved" } } } });
+        Assert.Equal(HttpStatusCode.BadRequest, forbidden.StatusCode);
+        Assert.Equal(0, (await client.GetFromJsonAsync<JsonElement>("/api/records/product")).GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task CompanyMemberImportPermissionsAndRevocationAreEnforced()
+    {
+        var email = $"company-owner-{Guid.NewGuid():N}@example.test";
+        var connectionEmail = $"company-connection-{Guid.NewGuid():N}@example.test";
+        await Register(email);
+        var adminToken = await Login(email);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        var created = await client.PostAsJsonAsync("/api/members", new { name = "Company connection", email = connectionEmail, password = "LongTestPassword123!", role = "member" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var memberId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var token = await Login(connectionEmail);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var body = new { version = 1, rows = new object[] { new { kind = "department", externalId = "no", data = new { title = "Forbidden department" } }, new { kind = "task", externalId = "yes", data = new { title = "Allowed task" } } } };
+        var response = await client.PostAsJsonAsync("/api/imports/execute", body);
+        var rows = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("results").EnumerateArray().ToArray();
+        Assert.Contains(rows, x => x.GetProperty("status").GetInt32() == 403);
+        Assert.Contains(rows, x => x.GetProperty("status").GetInt32() == 201);
+        var tasks = await client.GetFromJsonAsync<JsonElement>("/api/records/task");
+        Assert.Equal(memberId, tasks.GetProperty("items")[0].GetProperty("ownerId").GetGuid());
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        Assert.Equal(HttpStatusCode.OK, (await client.PatchAsJsonAsync($"/api/members/{memberId}", new { role = "member", isActive = false })).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/integrations/capabilities")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/imports/execute", body)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ImportDispatchesEventWorkflowOnceAndEnforcesLimits()
+    {
+        var email = $"workflow-import-{Guid.NewGuid():N}@example.test";
+        await Register(email);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await Login(email));
+        Guid workspace;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<OpsDbContext>();
+            var member = await db.Members.SingleAsync(x => x.Email == email);
+            workspace = member.WorkspaceId;
+            db.Workflows.Add(new Workflow { WorkspaceId = workspace, CreatedBy = member.Id, Title = "Imported stock notification", Trigger = "event", Condition = "low_stock", Threshold = 5, Action = "notify", Enabled = true });
+            await db.SaveChangesAsync();
+        }
+        var body = new { version = 1, rows = new[] { new { kind = "product", externalId = "stock", data = new { title = "Low imported stock", quantity = 1 } } } };
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/imports/execute", body)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/imports/execute", body)).StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<OpsDbContext>();
+            Assert.Equal(1, await db.WorkflowExecutions.CountAsync(x => x.WorkspaceId == workspace));
+            Assert.Equal(1, await db.Notifications.CountAsync(x => x.WorkspaceId == workspace));
+        }
+        var tooMany = new { version = 1, rows = Enumerable.Range(0, 51).Select(i => new { kind = "task", externalId = $"large-{i}", data = new { title = "Too many" } }).ToArray() };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/imports/execute", tooMany)).StatusCode);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await client.PostAsync("/api/imports/preview/csv", new ByteArrayContent(new byte[2097153]))).StatusCode);
+    }
+
     private async Task Register(string email)
     {
         var response = await client.PostAsJsonAsync("/api/auth/register", new { workspaceName = "Example workspace", name = "Test Owner", email, password = "LongTestPassword123!" });
