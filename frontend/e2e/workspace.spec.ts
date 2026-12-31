@@ -222,7 +222,9 @@ test('workspace owner can create records and approve a purchase', async ({ page 
   await expect(page.getByText('Printer paper')).toBeVisible();
   await expect(page.getByText('Reorder at 6')).toBeVisible();
   await page.getByRole('button', { name: 'Edit' }).click();
+  await expect(page.getByRole('spinbutton', { name: 'Reorder level' })).toHaveValue('6');
   await page.getByRole('spinbutton', { name: 'Reorder level' }).fill('8');
+  await expect(page.getByRole('spinbutton', { name: 'Reorder level' })).toHaveValue('8');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Reorder at 8')).toBeVisible();
 
