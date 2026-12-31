@@ -14,6 +14,6 @@ From the repository root, I can generate a fresh namespace and rebuild every fil
 python tools/generate-import-samples.py
 ```
 
-Each file stays within the 2-MiB and 1,000-row import limits. Files are downloadable from each module's import panel; workspace files and the complete ZIP are on the Workspace import page. See docs/imports.md in the repository for the full field reference.
+Each file stays within the 2-MiB and 1,000-row import limits. Use these files from the local repository. They are kept outside the production frontend build. See docs/imports.md in the repository for the full field reference.
 
 Author: Ali Ammar.

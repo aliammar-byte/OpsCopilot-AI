@@ -1,5 +1,4 @@
 ﻿import { Component, OnDestroy, input, output, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { Api, errorMessage } from './api';
@@ -21,55 +20,53 @@ type Outcome = {
 
 @Component({
   selector: 'app-import-center',
-  imports: [FormsModule],
+  styleUrl: './import-center.css',
   template: `
-    <section class="panel p-5 space-y-4" aria-labelledby="import-title">
-      <h2 id="import-title">
-        {{ kind() === 'workspace' ? 'Import workspace data' : 'Import ' + kind() + ' data' }}
-      </h2>
-      <p>
-        Download a version 1 template, fill it in, then preview your UTF-8 CSV or JSON file. Maximum
-        2 MiB and 1,000 rows. Dates: YYYY-MM-DD. Source IDs must stay unchanged when retrying.
-      </p>
-      <div class="flex flex-wrap gap-3">
-        <button type="button" class="secondary" (click)="template('csv')">
-          Download CSV template
-        </button>
-        <button type="button" class="secondary" (click)="template('json')">
-          Download JSON template
-        </button>
-      </div>
-      <div class="flex flex-wrap gap-3">
-        <a class="secondary" [href]="'/import-samples/v1/' + kind() + '.csv'" download
-          >Download large CSV sample</a
-        >
-        <a class="secondary" [href]="'/import-samples/v1/' + kind() + '.json'" download
-          >Download large JSON sample</a
-        >
-      </div>
-      @if (kind() === 'workspace') {
-        <a class="secondary" href="/import-samples/v1/all-samples.zip" download
-          >Download all sample files (ZIP)</a
-        >
-      }
-      <p class="muted">
-        Samples contain 1,000 fictional records. CSV and JSON represent the same dataset; import
-        either format. Workspace samples include linked records across all operational modules.
-        Module samples work independently.
-      </p>
-      @if (kind() !== 'workspace') {
-        <p>
-          This page accepts only {{ kind() }} records. Use Workspace import to load multiple
-          modules.
+    <section class="panel import-panel" aria-labelledby="import-title">
+      <header class="import-heading">
+        <h2 id="import-title">
+          {{ kind() === 'workspace' ? 'Import workspace data' : 'Import ' + kind() + ' data' }}
+        </h2>
+        <p class="muted">
+          {{
+            kind() === 'workspace'
+              ? 'Add records across multiple modules in one file.'
+              : 'Add ' + kind() + ' records from a file.'
+          }}
         </p>
-      }
-      <p>
-        Imports create records only. Existing source IDs with identical data are skipped; changes
-        require the normal edit controls. Requests requiring approval remain pending. Related
-        records use existing workspace UUIDs.
-      </p>
-      <details>
+      </header>
+      <div class="import-setup">
+        <div class="import-step">
+          <h3>Get a template</h3>
+          <p class="muted">Use a version 1 template to prepare your records.</p>
+          <div class="import-actions">
+            <button type="button" class="secondary" (click)="template('csv')">
+              Download CSV template
+            </button>
+            <button type="button" class="secondary" (click)="template('json')">
+              Download JSON template
+            </button>
+          </div>
+        </div>
+        <div class="import-step">
+          <label for="import-file">Choose file</label>
+          <p id="import-file-help" class="muted">UTF-8 CSV or JSON. Up to 2 MiB and 1,000 rows.</p>
+          <input
+            id="import-file"
+            type="file"
+            accept=".csv,.json"
+            aria-describedby="import-file-help"
+            [disabled]="busy()"
+            (change)="preview($event)"
+          />
+        </div>
+      </div>
+      <details class="import-guide">
         <summary>Field definitions and examples</summary>
+        <p>
+          Imports create records. Keep the same source IDs when retrying so identical rows can be
+          skipped. Use the record editor for updates. Requests that require approval remain pending.
+        </p>
         <p>
           Required: version (1), kind (module name), externalId (stable source key such as task-001)
           and title (1-200 characters). JSON places version at the envelope level and record fields
@@ -105,10 +102,6 @@ type Outcome = {
           relatedExternalId and data. Status and approval decisions are controlled by the server.
         </p>
       </details>
-      <label
-        >Choose file
-        <input type="file" accept=".csv,.json" [disabled]="busy()" (change)="preview($event)"
-      /></label>
       @if (error()) {
         <p role="alert" class="error">{{ error() }}</p>
       }
@@ -154,7 +147,7 @@ type Outcome = {
           Showing the first 20 rows. Valid rows commit independently. Failed rows do not undo
           successful rows.
         </p>
-        <div class="flex flex-wrap gap-3">
+        <div class="import-actions">
           <button
             type="button"
             class="primary"

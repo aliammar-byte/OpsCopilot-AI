@@ -1,0 +1,80 @@
+﻿:host {
+  display: block;
+  min-width: 0;
+  margin-bottom: 16px;
+}
+
+.import-panel {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+
+.import-heading p,
+.import-step p {
+  margin: 4px 0 0;
+}
+
+.import-setup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.import-step {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.import-step h3,
+.import-step label {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.import-step .import-actions,
+.import-step input {
+  margin-top: 12px;
+}
+
+.import-step input {
+  min-width: 0;
+}
+
+.import-guide {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.import-guide summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.import-guide p {
+  margin-top: 8px;
+  max-width: 85ch;
+}
+
+@media (max-width: 760px) {
+  .import-panel {
+    padding: 14px;
+  }
+
+  .import-setup {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}

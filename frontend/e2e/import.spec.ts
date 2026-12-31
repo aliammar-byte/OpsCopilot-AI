@@ -20,10 +20,7 @@ for (const mobile of [false, true]) {
     const center = page.locator('app-import-center');
     await expect(center.getByRole('heading', { name: 'Import task data' })).toBeVisible();
     await expect(center.getByRole('button', { name: 'Workspace JSON template' })).toHaveCount(0);
-    await expect(center.getByRole('link', { name: 'Download large CSV sample' })).toHaveAttribute(
-      'href',
-      '/import-samples/v1/task.csv',
-    );
+    await expect(center.getByRole('link', { name: /sample/i })).toHaveCount(0);
     const downloadPromise = page.waitForEvent('download');
     await center.getByRole('button', { name: 'Download CSV template', exact: true }).click();
     expect((await downloadPromise).suggestedFilename()).toBe('opscopilot-task-v1.csv');
@@ -72,12 +69,8 @@ for (const mobile of [false, true]) {
     ).toBeVisible();
     const workspace = page.locator('app-import-center');
     await expect(workspace.getByRole('heading', { name: 'Import workspace data' })).toBeVisible();
-    await expect(
-      workspace.getByRole('link', { name: 'Download large JSON sample' }),
-    ).toHaveAttribute('href', '/import-samples/v1/workspace.json');
-    const sample = await page.request.get('/import-samples/v1/workspace.json');
-    expect(sample.ok()).toBeTruthy();
-    expect((await sample.json()).rows).toHaveLength(1000);
+    await expect(workspace.getByRole('link', { name: /sample/i })).toHaveCount(0);
+    await expect(workspace.getByRole('button', { name: 'Download JSON template' })).toBeVisible();
     if (mobile) await page.getByRole('button', { name: 'Toggle navigation' }).click();
     await page.getByRole('button', { name: 'Department', exact: true }).click();
     await expect(

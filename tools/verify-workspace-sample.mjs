@@ -1,7 +1,7 @@
 ﻿import { readFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
 const base = 'http://localhost:5050';
-const envelope = JSON.parse(await readFile(new URL('../frontend/public/import-samples/v1/workspace.json', import.meta.url), 'utf8'));
+const envelope = JSON.parse(await readFile(new URL('../tools/import-samples/v1/workspace.json', import.meta.url), 'utf8'));
 const email = `workspace-sample-${Date.now()}@example.test`;
 const password = 'LocalWorkspaceSample123!';
 async function call(path, body, token) {

@@ -60,9 +60,9 @@ public sealed class ImportFilesTests
     public void LargeSampleFilesAreValidEquivalentAndUnique()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "frontend", "public", "import-samples", "v1"))) root = root.Parent;
+        while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "tools", "import-samples", "v1"))) root = root.Parent;
         Assert.NotNull(root);
-        var folder = Path.Combine(root.FullName, "frontend", "public", "import-samples", "v1");
+        var folder = Path.Combine(root.FullName, "tools", "import-samples", "v1");
         var allIds = new HashSet<string>(); var allTitles = new HashSet<string>();
         var codes = new HashSet<string>(); var emails = new HashSet<string>();
         foreach (var file in Directory.GetFiles(folder, "*.json").Where(x => !x.EndsWith("manifest.json")))

@@ -6,7 +6,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / 'frontend' / 'public' / 'import-samples' / 'v1'
+OUT = ROOT / 'tools' / 'import-samples' / 'v1'
 KINDS = ['department', 'supplier', 'employee', 'product', 'purchase', 'leave', 'expense', 'task', 'policy', 'document']
 COUNTS = [20, 80, 180, 180, 120, 100, 120, 100, 50, 50]
 COLUMNS = ['version', 'kind', 'externalId', 'relatedExternalId', 'title', 'description', 'amount', 'quantity', 'ownerId', 'relatedRecordId', 'code', 'contactEmail', 'startOn', 'endOn', 'dueOn', 'occurredOn', 'reorderLevel', 'costCenter', 'jobTitle', 'reason', 'unit', 'phone', 'neededOn', 'category', 'priority']
