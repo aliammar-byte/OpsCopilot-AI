@@ -1217,4 +1217,9 @@ public sealed class FakeVectorIndex : IVectorIndex
     }
     public Task<Guid[]> SearchAsync(Guid workspace, float[] vector, CancellationToken cancellationToken) =>
         Task.FromResult(ids.TryGetValue(workspace, out var list) ? list.ToArray() : Array.Empty<Guid>());
+    public Task DeleteWorkspaceAsync(Guid workspace, CancellationToken cancellationToken)
+    {
+        ids.Remove(workspace);
+        return Task.CompletedTask;
+    }
 }

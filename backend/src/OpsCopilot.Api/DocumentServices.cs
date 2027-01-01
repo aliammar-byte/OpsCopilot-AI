@@ -130,6 +130,7 @@ public interface IVectorIndex
 {
     Task UpsertAsync(Guid workspace, IReadOnlyList<(Guid Id, float[] Vector)> points, CancellationToken cancellationToken);
     Task<Guid[]> SearchAsync(Guid workspace, float[] vector, CancellationToken cancellationToken);
+    Task DeleteWorkspaceAsync(Guid workspace, CancellationToken cancellationToken);
 }
 
 public sealed class VectorIndex(HttpClient client, IConfiguration configuration) : IVectorIndex
@@ -167,6 +168,12 @@ public sealed class VectorIndex(HttpClient client, IConfiguration configuration)
         using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         return json.RootElement.GetProperty("result").GetProperty("points").EnumerateArray()
             .Select(x => x.GetProperty("id").GetGuid()).ToArray();
+    }
+
+    public async Task DeleteWorkspaceAsync(Guid workspace, CancellationToken ct)
+    {
+        using var response = await client.DeleteAsync(Url($"collections/{Collection(workspace)}"), ct);
+        if (response.StatusCode != HttpStatusCode.NotFound) response.EnsureSuccessStatusCode();
     }
 }
 

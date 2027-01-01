@@ -35,6 +35,9 @@ export class AdminPage {
   readonly error = signal('');
   readonly notice = signal('');
   readonly saving = signal(false);
+  readonly resetting = signal(false);
+  resetPhrase = '';
+  private resetOperationId?: string;
   readonly failure = signal<ApiFailure | null>(null);
   readonly touched = signal<Record<string, boolean>>({});
   readonly workspaceTouched = signal(false);
@@ -121,6 +124,34 @@ export class AdminPage {
     this.api
       .get<Usage[]>('/ai/usage')
       .subscribe({ next: (x) => this.usage.set(x), error: (e) => this.error.set(errorMessage(e)) });
+  }
+  resetWorkspaceData(): void {
+    const phrase = 'DELETE WORKSPACE DATA';
+    if (this.resetting() || this.resetPhrase !== phrase) return;
+    this.resetting.set(true);
+    this.error.set('');
+    this.resetOperationId ??= crypto.randomUUID();
+    this.api
+      .post<{ deleted: number; vectorIndexCleared: boolean; warning?: string }>(
+        '/workspace/reset-data',
+        { phrase, operationId: this.resetOperationId },
+      )
+      .subscribe({
+        next: (result) => {
+          this.resetting.set(false);
+          this.resetPhrase = '';
+          if (!result.warning) this.resetOperationId = undefined;
+          this.notice.set(
+            result.warning ??
+              `${result.deleted} operational records deleted. Workspace, members, audit history, and AI usage limits were retained.`,
+          );
+          this.load();
+        },
+        error: (error) => {
+          this.resetting.set(false);
+          this.error.set(errorMessage(error));
+        },
+      });
   }
   saveWorkspace(): void {
     if (this.saving()) return;

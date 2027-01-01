@@ -1,5 +1,11 @@
 # OpsCopilot handoff
 
+## Current task: tenant-scoped bulk deletion (local, unpublished)
+
+- Administrators can delete all records in one module with a typed phrase, or empty operational data across their workspace from Administration. The latter removes SQL operational data and the workspace's Qdrant collection; accounts, membership, audit events, authentication and AI usage limits remain. No cross-tenant or server-wide database wipe is exposed.
+- Module deletion honors linked-record, decided-request and inventory-history safeguards, and adds per-record import tombstones. A workspace reset allows re-import of the same source IDs while keeping historical audit entries. Caller operation IDs reconcile retries and SQL ambiguous commits; vector failure returns an explicit partial result for retry.
+- Local checks: 49 unit + 84 integration (including localhost SQL retry case) passed; 23 standard Playwright journeys passed and the opt-in live AI journey was skipped; Angular production initial bundle 414.56 kB, TypeScript and Prettier passed; API Docker rebuild and readiness HTTP 200. No commit, push, deployment or production deletion.
+
 ## Current task: core service status (local, unpublished)
 
 - Added `GET /api/readiness`: returns ready only if API connects to SQL; a database failure returns 503. Existing `/health` remains the basic container check.

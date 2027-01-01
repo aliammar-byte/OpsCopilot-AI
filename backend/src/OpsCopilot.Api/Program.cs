@@ -193,6 +193,7 @@ app.MapPost("/api/auth/logout", async (HttpContext context, OpsDbContext db, Can
 }).RequireRateLimiting("auth");
 
 var api = app.MapGroup("/api").RequireAuthorization();
+api.MapBulkDeletion();
 api.MapGet("/records/{kind}", async (string kind, string? search, string? status, int? page, int? pageSize, ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
 {
     if (!RecordKinds.Allowed.Contains(kind)) return Results.NotFound();

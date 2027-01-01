@@ -97,6 +97,9 @@ export class App {
   readonly loading = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly deletingModule = signal(false);
+  bulkDeletePhrase = '';
+  private bulkDeleteOperation?: { kind: string; id: string };
   readonly toast = signal<{ text: string; tone: 'success' | 'error' | 'partial' } | null>(null);
   readonly serviceStatus = signal<'checking' | 'ready' | 'unavailable'>('checking');
   private readinessRequest?: Subscription;
@@ -490,6 +493,8 @@ export class App {
     this.navigation.unsubscribe();
     this.navigation = new Subscription();
     if (this.selected() !== kind) {
+      this.bulkDeletePhrase = '';
+      this.bulkDeleteOperation = undefined;
       this.records.set([]);
       this.recordTotal.set(0);
       this.notice.set('');
@@ -666,6 +671,48 @@ export class App {
           this.showToast(this.notice());
         },
         error: (error) => this.fail(error),
+      });
+  }
+  deleteAllModuleRecords(): void {
+    const kind = this.selected();
+    const phrase = `DELETE ${kind.toUpperCase()}`;
+    if (
+      this.role() !== 'admin' ||
+      this.isDemo() ||
+      this.deletingModule() ||
+      this.bulkDeletePhrase !== phrase
+    )
+      return;
+    this.deletingModule.set(true);
+    this.error.set('');
+    if (this.bulkDeleteOperation?.kind !== kind)
+      this.bulkDeleteOperation = { kind, id: crypto.randomUUID() };
+    const operationId = this.bulkDeleteOperation.id;
+    this.http
+      .post<{ deleted: number; alreadyCompleted: boolean }>(
+        `/api/records/${kind}/delete-all`,
+        { phrase, operationId },
+        { headers: this.headers() },
+      )
+      .subscribe({
+        next: (result) => {
+          this.deletingModule.set(false);
+          this.bulkDeletePhrase = '';
+          this.bulkDeleteOperation = undefined;
+          this.recordPage = 1;
+          this.resetForm();
+          this.select(kind);
+          this.notice.set(
+            result.alreadyCompleted
+              ? 'This deletion was already completed.'
+              : `${result.deleted} ${kind} records deleted.`,
+          );
+          this.showToast(this.notice());
+        },
+        error: (error) => {
+          this.deletingModule.set(false);
+          this.fail(error);
+        },
       });
   }
   importFinished(status: 'success' | 'partial' | 'error'): void {

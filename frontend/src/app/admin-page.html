@@ -56,6 +56,32 @@
       <p id="workspace-name-error" class="field-error" role="alert">{{ workspaceFieldError() }}</p>
     }
   </section>
+  <section class="panel p-5 bulk-delete-panel" aria-labelledby="workspace-reset-title">
+    <h2 id="workspace-reset-title">Empty workspace data</h2>
+    <p>
+      Deletes operational records in every module, documents and their search index, conversations,
+      workflows, notifications, and pending actions for this workspace. Your workspace, members,
+      audit history, and AI usage limits remain. This cannot be undone.
+    </p>
+    <label for="workspace-reset-phrase">Type DELETE WORKSPACE DATA to confirm</label>
+    <div class="bulk-delete-actions">
+      <input
+        id="workspace-reset-phrase"
+        name="workspaceResetPhrase"
+        [(ngModel)]="resetPhrase"
+        autocomplete="off"
+      />
+      <button
+        type="button"
+        class="danger-button"
+        (click)="resetWorkspaceData()"
+        [disabled]="resetPhrase !== 'DELETE WORKSPACE DATA' || resetting()"
+        [attr.aria-busy]="resetting()"
+      >
+        {{ resetting() ? 'Deleting…' : 'Empty workspace data' }}
+      </button>
+    </div>
+  </section>
   <section class="panel p-5">
     <h2>Team members</h2>
     <form class="grid gap-3 md:grid-cols-2 xl:grid-cols-4" (ngSubmit)="addMember()" novalidate>

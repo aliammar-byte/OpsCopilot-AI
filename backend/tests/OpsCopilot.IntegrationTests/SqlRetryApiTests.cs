@@ -24,6 +24,36 @@ public sealed class SqlRetryApiTests
 
     [SqlServerFact]
     [Trait("Category", "SqlServer")]
+    public async Task BulkDeletionReconcilesLostCommitAndPreservesOtherTenant()
+    {
+        await using var fixture = await SqlRetryFixture.CreateAsync();
+        var first = new Workspace { Name = "Deletion workspace" };
+        var second = new Workspace { Name = "Other workspace" };
+        var owner = new Member { WorkspaceId = first.Id, Email = $"delete-{Guid.NewGuid():N}@example.test", Name = "Owner", PasswordHash = "unused", Role = "admin" };
+        await using (var db = fixture.NewDb())
+        {
+            db.Workspaces.AddRange(first, second);
+            db.Members.Add(owner);
+            db.Records.Add(new TaskRecord { WorkspaceId = first.Id, OwnerId = owner.Id, Title = "Delete me" });
+            db.Records.Add(new TaskRecord { WorkspaceId = second.Id, OwnerId = owner.Id, Title = "Keep me" });
+            await db.SaveChangesAsync();
+        }
+        using var client = fixture.Factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthTokens.Access(owner, SigningKey));
+        var operationId = Guid.NewGuid();
+        fixture.Factory.Fault.Arm();
+        var response = await client.PostAsJsonAsync("/api/records/task/delete-all", new { phrase = "DELETE TASK", operationId });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, fixture.Factory.Fault.Injected);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/records/task/delete-all", new { phrase = "DELETE TASK", operationId })).StatusCode);
+        await using var verified = fixture.NewDb();
+        Assert.Equal(0, await verified.Records.CountAsync(x => x.WorkspaceId == first.Id));
+        Assert.Equal(1, await verified.Records.CountAsync(x => x.WorkspaceId == second.Id));
+        Assert.Equal(1, await verified.AuditEvents.CountAsync(x => x.WorkspaceId == first.Id && x.Action == "records.task.deleted_all"));
+    }
+
+    [SqlServerFact]
+    [Trait("Category", "SqlServer")]
     public async Task ThousandRowWorkspaceImportReplaysAndSeparatesTenantsWithoutPooling()
     {
         await using var fixture = await SqlRetryFixture.CreateAsync(pooling: false);

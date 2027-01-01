@@ -2127,3 +2127,47 @@ body {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 }
+.app .bulk-delete-panel {
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid #a85454;
+  border-radius: 0.75rem;
+}
+.app .bulk-delete-panel p {
+  max-width: 70ch;
+  margin: 0.5rem 0 1rem;
+}
+.app .bulk-delete-panel label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+.app .bulk-delete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+.app .bulk-delete-actions input {
+  flex: 1 1 16rem;
+  max-width: 25rem;
+}
+.app .danger-button {
+  border: 1px solid #b74848;
+  background: #a32e36;
+  color: #fff;
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+  font-weight: 700;
+}
+.app .danger-button:hover:not(:disabled) {
+  background: #87252c;
+}
+.app .danger-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.app .danger-button:focus-visible {
+  outline: 3px solid #efb4b4;
+  outline-offset: 2px;
+}

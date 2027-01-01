@@ -950,6 +950,42 @@
                   </button>
                 </div>
               }
+              @if (role() === 'admin' && !isDemo()) {
+                <section class="bulk-delete-panel" aria-labelledby="module-delete-title">
+                  <div>
+                    <h2 id="module-delete-title">Delete all {{ selected() }} records</h2>
+                    <p>
+                      Deletes every {{ selected() }} record in this workspace. Linked records in
+                      other modules must be deleted first. Decided requests and products with
+                      inventory history must be handled through normal controls or the workspace
+                      reset. Audit history is retained.
+                    </p>
+                  </div>
+                  <label [for]="'bulk-delete-' + selected()"
+                    >Type DELETE {{ selected().toUpperCase() }} to confirm</label
+                  >
+                  <div class="bulk-delete-actions">
+                    <input
+                      [id]="'bulk-delete-' + selected()"
+                      [(ngModel)]="bulkDeletePhrase"
+                      [name]="'bulkDelete-' + selected()"
+                      autocomplete="off"
+                    />
+                    <button
+                      type="button"
+                      class="danger-button"
+                      (click)="deleteAllModuleRecords()"
+                      [disabled]="
+                        bulkDeletePhrase !== 'DELETE ' + selected().toUpperCase() ||
+                        deletingModule()
+                      "
+                      [attr.aria-busy]="deletingModule()"
+                    >
+                      {{ deletingModule() ? 'Deleting…' : 'Delete all records in this module' }}
+                    </button>
+                  </div>
+                </section>
+              }
             </section>
           }
           @if (loading()) {
