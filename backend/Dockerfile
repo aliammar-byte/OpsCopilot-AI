@@ -6,7 +6,7 @@ COPY src/OpsCopilot.Infrastructure/OpsCopilot.Infrastructure.csproj src/OpsCopil
 COPY src/OpsCopilot.Api/OpsCopilot.Api.csproj src/OpsCopilot.Api/
 RUN --mount=type=cache,target=/root/.nuget/packages dotnet restore src/OpsCopilot.Api/OpsCopilot.Api.csproj
 COPY . .
-RUN --mount=type=cache,target=/root/.nuget/packages dotnet publish src/OpsCopilot.Api/OpsCopilot.Api.csproj -c Release -o /app --no-self-contained --no-restore
+RUN --mount=type=cache,target=/root/.nuget/packages dotnet publish src/OpsCopilot.Api/OpsCopilot.Api.csproj -c Release -o /app --no-self-contained
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core libfontconfig1 libomp-dev \
