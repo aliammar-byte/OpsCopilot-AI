@@ -98,6 +98,23 @@ export class App {
   readonly error = signal('');
   readonly notice = signal('');
   readonly toast = signal<{ text: string; tone: 'success' | 'error' | 'partial' } | null>(null);
+  readonly serviceStatus = signal<'checking' | 'ready' | 'unavailable'>('checking');
+  private readinessRequest?: Subscription;
+  checkServices(): void {
+    if (this.serviceStatus() === 'checking' && this.readinessRequest) return;
+    this.readinessRequest?.unsubscribe();
+    this.serviceStatus.set('checking');
+    this.readinessRequest = this.http.get('/api/readiness', { timeout: 90_000 }).subscribe({
+      next: () => {
+        this.serviceStatus.set('ready');
+        this.readinessRequest = undefined;
+      },
+      error: () => {
+        this.serviceStatus.set('unavailable');
+        this.readinessRequest = undefined;
+      },
+    });
+  }
   private toastTimer?: ReturnType<typeof setTimeout>;
   showToast(text: string, tone: 'success' | 'error' | 'partial' = 'success'): void {
     if (this.toastTimer) clearTimeout(this.toastTimer);
@@ -228,6 +245,7 @@ export class App {
   }
 
   constructor(private readonly http: HttpClient) {
+    this.checkServices();
     window.addEventListener('ops-session-updated', () => {
       this.token.set(sessionStorage.getItem('ops-token') ?? '');
       this.name.set(sessionStorage.getItem('ops-name') ?? '');

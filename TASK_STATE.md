@@ -1,5 +1,11 @@
 # OpsCopilot handoff
 
+## Current task: core service status (local, unpublished)
+
+- Added `GET /api/readiness`: returns ready only if API connects to SQL; a database failure returns 503. Existing `/health` remains the basic container check.
+- Top-right anonymous and authenticated status buttons show checking/waking, ready or unavailable. One request runs on page load; manual Retry runs another. The check never polls continuously, preserving free-tier auto-pause. It does not certify optional AI, Redis or Qdrant providers.
+- Added API and desktop/mobile browser checks for readiness, failure and manual retry. Final local: 49 unit + 78 integration tests (local SQL), 22 standard browser passed / one opt-in live AI skipped, Angular build 411.46 kB, TypeScript/Prettier/.NET whitespace passed. Rebuilt API container returned HTTP 200 readiness against SQL. Publication authorized; verify pushed SHA, Render deployment and Pages release.
+
 ## Current task: data management and dashboard (local, unpublished)
 
 - Edit button populated the form above the list without moving focus/viewport; now scrolls to and focuses the form. Added Delete with confirmation, role/tenant enforcement, safeguards for linked records, inventory history and approved requests, audit entries, and blocked re-import of deleted source IDs.
@@ -19,7 +25,7 @@
 
 ## Historical checkpoints
 
-- 2026-12-31 UI/auth pass is complete in the uncommitted working tree: shared label alignment CSS, responsive auth/Copilot forms, clickable brand navigation, accessible 3-second hosted wake-up notice and 180-second auth request limit. Local warm registration 42–82 ms and login 42–45 ms (five curl pairs); first post-restart registration/login 235/109 ms. No measured backend speed gain or hosted cold-start result. Final checks: 29 unit + 48 integration tests (11 local SQL), 19 browser journeys with Ollama/Qdrant, 403.96-kB Angular initial bundle, TypeScript, Prettier and .NET format passed. Changed: `frontend/src/app/app.html`, `app.ts`, `frontend/src/styles.css`, `frontend/e2e/validation.spec.ts`, `accessibility.spec.ts`, README, progress docs. No commit, push or deployment.
+- 2026-12-31 UI/auth pass is complete in the uncommitted working tree: shared label alignment CSS, responsive auth/Copilot forms, clickable brand navigation, accessible 3-second hosted wake-up notice and 180-second auth request limit. Local warm registration 42–82 ms and login 42–45 ms (five curl pairs); first post-restart registration/login 235/109 ms. No measured backend speed gain or hosted cold-start result. Final checks: 29 unit + 48 integration tests (11 local SQL), 19 browser journeys with Ollama/Qdrant, 403.96-kB Angular initial bundle, TypeScript, Prettier and .NET format passed. Changed: `frontend/src/app/app.html`, `app.ts`, `frontend/src/styles.css`, `frontend/e2e/validation.spec.ts`, `accessibility.spec.ts`, README, progress docs. Publication authorized; verify pushed SHA, Render deployment and Pages release.
 
 - 2026-12-31: Completed the validation/error-feedback pass on the uncommitted working tree. Backend: field-specific registration, member, record and movement errors, upload 413/415, problem trace IDs. Frontend: shared safe API error parser, inline accessible form validation across key forms, duplicate-submit protection, preserved failed AI input, confirmations and success messages. Added API and browser regressions. Final local checks: 29 unit + 48 integration (11 localhost SQL), 17 browser including Ollama/Qdrant, 401.20-kB Angular initial bundle, TypeScript, Prettier, .NET format/build, API and web Docker builds, Pages Functions and scheduler dry-run builds. Local API health 200 and no fresh application exceptions. Cloudflare hosted and managed deployment paths were not rerun. `cloudflare/scheduler/.wrangler/` remains local and is now ignored. See `docs/validation-coverage.md`.
 

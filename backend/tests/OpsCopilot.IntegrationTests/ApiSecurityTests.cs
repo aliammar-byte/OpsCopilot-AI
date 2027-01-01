@@ -26,6 +26,14 @@ public sealed class ApiSecurityTests : IClassFixture<ApiFactory>
 
     public ApiSecurityTests(ApiFactory factory) { this.factory = factory; client = factory.CreateClient(); }
 
+    [Fact]
+    public async Task ReadinessChecksDatabaseWithoutAuthentication()
+    {
+        var response = await client.GetAsync("/api/readiness");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("ready", (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
+    }
+
     [Theory]
     [InlineData("department")]
     [InlineData("employee")]

@@ -1,6 +1,28 @@
 import { expect, test } from '@playwright/test';
 import { fieldError, parseApiError } from '../src/app/api-error';
 
+test('service indicator reports wake-up, failure and manual recovery without polling', async ({
+  page,
+}) => {
+  let probes = 0;
+  const release = Promise.withResolvers<void>();
+  await page.route('**/api/readiness', async (route) => {
+    probes++;
+    if (probes === 1) await release.promise;
+    await route.fulfill({ status: probes === 1 ? 503 : 200, json: { status: 'ready' } });
+  });
+  await page.goto('/');
+  const status = page.getByRole('button', { name: /Core services:/ });
+  await expect(status).toContainText('Waking services');
+  release.resolve();
+  await expect(status).toContainText('Services unavailable');
+  await status.click();
+  await expect(status).toContainText('Core services ready');
+  expect(probes).toBe(2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test('API errors retain safe field details and hide server diagnostics', () => {
   const validation = parseApiError({
     status: 400,

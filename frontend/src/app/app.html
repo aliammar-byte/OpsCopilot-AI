@@ -46,6 +46,23 @@
       </section>
       <section class="auth-side">
         <button
+          type="button"
+          class="service-status auth-status"
+          [attr.data-state]="serviceStatus()"
+          (click)="checkServices()"
+          [disabled]="serviceStatus() === 'checking'"
+          [attr.aria-label]="'Core services: ' + serviceStatus() + '. Check again'"
+        >
+          <span class="service-dot" aria-hidden="true"></span
+          >{{
+            serviceStatus() === 'checking'
+              ? 'Waking services…'
+              : serviceStatus() === 'ready'
+                ? 'Core services ready'
+                : 'Services unavailable · Retry'
+          }}
+        </button>
+        <button
           class="theme auth-theme"
           type="button"
           (click)="toggleTheme()"
@@ -301,6 +318,23 @@
             ><strong>{{ pageTitle() }}</strong>
           </div>
           <div class="topbar-actions">
+            <button
+              type="button"
+              class="service-status"
+              [attr.data-state]="serviceStatus()"
+              (click)="checkServices()"
+              [disabled]="serviceStatus() === 'checking'"
+              [attr.aria-label]="'Core services: ' + serviceStatus() + '. Check again'"
+            >
+              <span class="service-dot" aria-hidden="true"></span
+              >{{
+                serviceStatus() === 'checking'
+                  ? 'Waking services…'
+                  : serviceStatus() === 'ready'
+                    ? 'Core services ready'
+                    : 'Services unavailable · Retry'
+              }}
+            </button>
             <button
               class="theme"
               (click)="toggleTheme()"

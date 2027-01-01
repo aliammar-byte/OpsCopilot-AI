@@ -120,6 +120,10 @@ var app = builder.Build();
 app.UseExceptionHandler(); app.UseCors("web"); app.UseRateLimiter(); app.UseAuthentication(); app.UseAuthorization();
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/api/readiness", async (OpsDbContext db, CancellationToken ct) =>
+    await db.Database.CanConnectAsync(ct)
+        ? Results.Ok(new { status = "ready" })
+        : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
 app.MapExternalScheduler();
 app.MapDemoEndpoints(signingKey);
 
