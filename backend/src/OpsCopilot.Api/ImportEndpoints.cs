@@ -1,6 +1,7 @@
 ﻿using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using OpsCopilot.Application;
 using OpsCopilot.Infrastructure;
 
@@ -30,32 +31,48 @@ public static class ImportEndpoints
             if (rows.Count > 50) return Results.BadRequest(new { error = "Execute at most 50 rows per request. Retain source IDs between requests." });
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(60));
-            ct = timeout.Token;
             var results = new List<object>();
-            foreach (var row in rows.OrderBy(row => row.Kind is "department" or "supplier" ? 0 : row.Kind is "employee" or "product" ? 1 : 2))
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<OpsDbContext>();
+            var workflows = scope.ServiceProvider.GetRequiredService<WorkflowRunner>();
+            var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+            try
             {
-                ct.ThrowIfCancellationRequested();
-                await using var scope = scopes.CreateAsyncScope();
-                var data = row.Data;
-                if (!string.IsNullOrWhiteSpace(row.RelatedExternalId))
+                // Keep this connection for the batch even when pooling is disabled on the hosted database.
+                await db.Database.CreateExecutionStrategy().ExecuteAsync(
+                    token => db.Database.OpenConnectionAsync(token), timeout.Token);
+                foreach (var row in rows.OrderBy(row => row.Kind is "department" or "supplier" ? 0 : row.Kind is "employee" or "product" ? 1 : 2))
                 {
-                    var relatedKind = RecordKinds.RelatedKind(row.Kind);
-                    if (relatedKind is null || data.RelatedRecordId is not null)
+                    timeout.Token.ThrowIfCancellationRequested();
+                    db.ChangeTracker.Clear();
+                    var data = row.Data;
+                    if (!string.IsNullOrWhiteSpace(row.RelatedExternalId))
                     {
-                        results.Add(new { row.Number, row.Kind, row.ExternalId, status = 400, detail = (object)"Use either relatedExternalId or relatedRecordId for a supported relationship." });
-                        continue;
+                        var relatedKind = RecordKinds.RelatedKind(row.Kind);
+                        if (relatedKind is null || data.RelatedRecordId is not null)
+                        {
+                            results.Add(new { row.Number, row.Kind, row.ExternalId, status = 400, detail = (object)"Use either relatedExternalId or relatedRecordId for a supported relationship." });
+                            continue;
+                        }
+                        var workspace = user.FindFirstValue("workspace");
+                        var relatedId = new Guid(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes($"{workspace}:{relatedKind}:{row.RelatedExternalId}"))[..16]);
+                        data = data with { RelatedRecordId = relatedId };
                     }
-                    var workspace = user.FindFirstValue("workspace");
-                    var relatedId = new Guid(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes($"{workspace}:{relatedKind}:{row.RelatedExternalId}"))[..16]);
-                    data = data with { RelatedRecordId = relatedId };
+                    var result = await RecordCreation.CreateAsync(row.Kind, data, user, db, workflows, logger, timeout.Token, row.ExternalId);
+                    results.Add(new { row.Number, row.Kind, row.ExternalId, status = result is Microsoft.AspNetCore.Http.HttpResults.ForbidHttpResult ? 403 : (result as IStatusCodeHttpResult)?.StatusCode ?? 200, detail = result is Microsoft.AspNetCore.Http.HttpResults.ForbidHttpResult ? new { error = "You cannot import this module." } : (result as IValueHttpResult)?.Value });
                 }
-                var result = await RecordCreation.CreateAsync(row.Kind, data, user,
-                    scope.ServiceProvider.GetRequiredService<OpsDbContext>(),
-                    scope.ServiceProvider.GetRequiredService<WorkflowRunner>(),
-                    scope.ServiceProvider.GetRequiredService<ILogger<Program>>(), ct, row.ExternalId);
-                results.Add(new { row.Number, row.Kind, row.ExternalId, status = result is Microsoft.AspNetCore.Http.HttpResults.ForbidHttpResult ? 403 : (result as IStatusCodeHttpResult)?.StatusCode ?? 200, detail = result is Microsoft.AspNetCore.Http.HttpResults.ForbidHttpResult ? new { error = "You cannot import this module." } : (result as IValueHttpResult)?.Value });
+                return Results.Ok(new { results, interrupted = false });
             }
-            return Results.Ok(new { results });
+            catch (OperationCanceledException) when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
+            {
+                logger.LogWarning("Import batch reached its time limit with {ConfirmedRows} confirmed rows. Trace: {TraceId}", results.Count, request.HttpContext.TraceIdentifier);
+                return Results.Ok(new { results, interrupted = true });
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                logger.LogError(error, "Import batch failed with {ConfirmedRows} confirmed rows. Trace: {TraceId}", results.Count, request.HttpContext.TraceIdentifier);
+                throw;
+            }
         }).RequireRateLimiting("imports").WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(ImportFiles.MaxBytes));
         api.MapGet("/imports/template/{kind}/{format}", (string kind, string format, ClaimsPrincipal user) =>
         {

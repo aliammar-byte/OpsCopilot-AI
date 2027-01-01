@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
@@ -23,9 +24,92 @@ public sealed class SqlRetryApiTests
 
     [SqlServerFact]
     [Trait("Category", "SqlServer")]
+    public async Task ThousandRowWorkspaceImportReplaysAndSeparatesTenantsWithoutPooling()
+    {
+        await using var fixture = await SqlRetryFixture.CreateAsync(pooling: false);
+        using var client = fixture.Factory.CreateClient();
+        var workspace = new Workspace { Name = "Large import" };
+        var other = new Workspace { Name = "Separate import" };
+        var members = new[] { workspace, other }.Select(w => new Member { WorkspaceId = w.Id, Email = $"bulk-{Guid.NewGuid():N}@example.test", Name = "Owner", PasswordHash = "unused", Role = "admin" }).ToArray();
+        await using (var db = fixture.NewDb())
+        {
+            db.Workspaces.AddRange(workspace, other); db.Members.AddRange(members); await db.SaveChangesAsync();
+        }
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthTokens.Access(members[0], SigningKey));
+        var kinds = new[] { "department", "supplier", "employee", "product", "purchase", "leave", "expense", "task", "policy", "document" };
+        var rows = kinds.SelectMany(kind => Enumerable.Range(1, 100).Select(i => new
+        {
+            kind,
+            externalId = $"{kind}-{i}",
+            relatedExternalId = kind switch { "employee" => $"department-{i}", "product" => $"supplier-{i}", "purchase" => $"product-{i}", "leave" => $"employee-{i}", _ => (string?)null },
+            data = new { title = $"Bulk {kind} {i}" }
+        })).ToArray();
+        var preview = await client.PostAsJsonAsync("/api/imports/preview/json", new { version = 1, rows });
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        Assert.All((await preview.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("rows").EnumerateArray(), r => Assert.Equal(JsonValueKind.Null, r.GetProperty("error").ValueKind));
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            foreach (var batch in rows.Chunk(50))
+            {
+                var opened = fixture.Factory.Connections.Opened;
+                var response = await client.PostAsJsonAsync("/api/imports/execute", new { version = 1, rows = batch });
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+                Assert.False(body.GetProperty("interrupted").GetBoolean());
+                Assert.Equal(50, body.GetProperty("results").GetArrayLength());
+                Assert.All(body.GetProperty("results").EnumerateArray(), r => Assert.Equal(attempt == 0 ? 201 : 200, r.GetProperty("status").GetInt32()));
+                Assert.InRange(fixture.Factory.Connections.Opened - opened, 1, 3);
+            }
+        }
+        await using var verified = fixture.NewDb();
+        Assert.Equal(1000, await verified.Records.CountAsync(x => x.WorkspaceId == workspace.Id));
+        Assert.Equal(1000, await verified.AuditEvents.CountAsync(x => x.WorkspaceId == workspace.Id && x.Action == "record.created"));
+        Assert.Equal(300, await verified.Records.CountAsync(x => x.WorkspaceId == workspace.Id && x.Status == "pending"));
+        Assert.Equal(400, await verified.Records.CountAsync(x => x.WorkspaceId == workspace.Id && x.RelatedRecordId != null));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthTokens.Access(members[1], SigningKey));
+        var own = await client.PostAsJsonAsync("/api/imports/execute", new { version = 1, rows = rows.Take(1) });
+        Assert.Equal(201, (await own.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("results")[0].GetProperty("status").GetInt32());
+        var foreignId = await verified.Records.Where(x => x.WorkspaceId == workspace.Id && x.Kind == "department").Select(x => x.Id).FirstAsync();
+        var invalid = await client.PostAsJsonAsync("/api/imports/execute", new { version = 1, rows = new[] { new { kind = "employee", externalId = "foreign", data = new { title = "Foreign", relatedRecordId = foreignId } } } });
+        Assert.Equal(400, (await invalid.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("results")[0].GetProperty("status").GetInt32());
+        Assert.Equal(1, await verified.Records.CountAsync(x => x.WorkspaceId == other.Id));
+    }
+
+    [SqlServerFact]
+    [Trait("Category", "SqlServer")]
+    public async Task ImportDeadlineReturnsConfirmedRowsAndReconcilesUnacknowledgedCommit()
+    {
+        await using var fixture = await SqlRetryFixture.CreateAsync(pooling: false);
+        using var client = fixture.Factory.CreateClient();
+        var workspace = new Workspace { Name = "Deadline import" };
+        var member = new Member { WorkspaceId = workspace.Id, Email = $"deadline-{Guid.NewGuid():N}@example.test", Name = "Owner", PasswordHash = "unused", Role = "admin" };
+        await using (var db = fixture.NewDb())
+        {
+            db.Workspaces.Add(workspace); db.Members.Add(member); await db.SaveChangesAsync();
+        }
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AuthTokens.Access(member, SigningKey));
+        var rows = Enumerable.Range(1, 4).Select(i => new { kind = "task", externalId = $"deadline-{i}", data = new { title = i == 3 ? "" : $"Deadline {i}" } }).ToArray();
+        fixture.Factory.Fault.BlockCommitUntilDeadline(2);
+        var response = await client.PostAsJsonAsync("/api/imports/execute", new { version = 1, rows });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var partial = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(partial.GetProperty("interrupted").GetBoolean());
+        Assert.Single(partial.GetProperty("results").EnumerateArray());
+        await using var verified = fixture.NewDb();
+        Assert.Equal(2, await verified.Records.CountAsync(x => x.WorkspaceId == workspace.Id));
+        var retry = await client.PostAsJsonAsync("/api/imports/execute", new { version = 1, rows });
+        var result = await retry.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(result.GetProperty("interrupted").GetBoolean());
+        Assert.Equal(new[] { 200, 200, 400, 201 }, result.GetProperty("results").EnumerateArray().Select(r => r.GetProperty("status").GetInt32()));
+        Assert.Equal(3, await verified.Records.CountAsync(x => x.WorkspaceId == workspace.Id));
+        Assert.Equal(3, await verified.AuditEvents.CountAsync(x => x.WorkspaceId == workspace.Id && x.Action == "record.created"));
+    }
+
+    [SqlServerFact]
+    [Trait("Category", "SqlServer")]
     public async Task ImportsSurviveLostCommitAcknowledgementAndConcurrentReplay()
     {
-        await using var fixture = await SqlRetryFixture.CreateAsync();
+        await using var fixture = await SqlRetryFixture.CreateAsync(pooling: false);
         using var client = fixture.Factory.CreateClient();
         var workspace = new Workspace { Name = "Import retry probe" };
         var member = new Member { WorkspaceId = workspace.Id, Email = $"import-sql-{Guid.NewGuid():N}@example.test", Name = "Import Tester", PasswordHash = "unused", Role = "admin" };
@@ -265,9 +349,10 @@ public sealed class SqlRetryApiTests
         public OpsDbContext NewDb() => new(new DbContextOptionsBuilder<OpsDbContext>()
             .UseSqlServer(connection, sql => sql.EnableRetryOnFailure()).Options);
 
-        public static async Task<SqlRetryFixture> CreateAsync()
+        public static async Task<SqlRetryFixture> CreateAsync(bool pooling = true)
         {
             var source = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("OPSCOPILOT_TEST_SQL_CONNECTION")!);
+            source.Pooling = pooling;
             Assert.True(source.DataSource.StartsWith("127.0.0.1", StringComparison.Ordinal) || source.DataSource.StartsWith("localhost", StringComparison.OrdinalIgnoreCase));
             source.InitialCatalog = $"OpsCopilotRetry_{Guid.NewGuid():N}";
             var fixture = new SqlRetryFixture(source.ConnectionString);
@@ -288,6 +373,7 @@ public sealed class SqlRetryApiTests
     {
         private readonly string connection;
         public CommitFaultInterceptor Fault { get; } = new();
+        public ConnectionCounter Connections { get; } = new();
 
         public SqlRetryFactory(string connection)
         {
@@ -313,7 +399,7 @@ public sealed class SqlRetryApiTests
                 services.RemoveAll<DbContextOptions<OpsDbContext>>();
                 services.RemoveAll<IDbContextOptionsConfiguration<OpsDbContext>>();
                 services.AddDbContext<OpsDbContext>(options => options.UseSqlServer(connection, sql => sql.EnableRetryOnFailure())
-                    .AddInterceptors(Fault));
+                    .AddInterceptors(Fault, Connections));
             });
         }
     }
@@ -321,17 +407,32 @@ public sealed class SqlRetryApiTests
     private sealed class CommitFaultInterceptor : DbTransactionInterceptor
     {
         private int armed;
+        private int commitsBeforeBlock;
         public int Injected { get; private set; }
         public void Arm() => Interlocked.Exchange(ref armed, 1);
+        public void BlockCommitUntilDeadline(int commits) => commitsBeforeBlock = commits;
 
-        public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
+        public override async Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
         {
+            if (commitsBeforeBlock > 0 && Interlocked.Decrement(ref commitsBeforeBlock) == 0)
+                await Task.Delay(Timeout.Infinite, cancellationToken);
             if (Interlocked.Exchange(ref armed, 0) == 1)
             {
                 Injected++;
                 throw new TimeoutException("Injected lost commit acknowledgement after SQL Server committed.");
             }
-            return base.TransactionCommittedAsync(transaction, eventData, cancellationToken);
+            await base.TransactionCommittedAsync(transaction, eventData, cancellationToken);
+        }
+    }
+
+    private sealed class ConnectionCounter : DbConnectionInterceptor
+    {
+        private int opened;
+        public int Opened => opened;
+        public override Task ConnectionOpenedAsync(DbConnection connection, ConnectionEndEventData eventData, CancellationToken cancellationToken = default)
+        {
+            Interlocked.Increment(ref opened);
+            return Task.CompletedTask;
         }
     }
 }

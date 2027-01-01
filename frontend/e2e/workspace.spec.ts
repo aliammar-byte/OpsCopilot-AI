@@ -78,8 +78,25 @@ test('analytics, inventory movement, and administration controls use stored data
   await expect(
     page.getByText('At least 30 consumption movements across 15 days are required.'),
   ).toBeVisible();
+  const releaseWorkspace = Promise.withResolvers<void>();
+  await page.route(
+    '**/api/workspace',
+    async (route) => {
+      await releaseWorkspace.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await page.getByRole('button', { name: 'Administration' }).click();
+  try {
+    await expect(page.getByLabel('Workspace name')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Save name' })).toBeDisabled();
+  } finally {
+    releaseWorkspace.resolve();
+  }
+  await expect(page.getByLabel('Workspace name')).toHaveValue('Controls workspace');
   await page.getByLabel('Workspace name').fill('X');
+  await expect(page.getByLabel('Workspace name')).toHaveValue('X');
   await page.getByRole('button', { name: 'Save name' }).click();
   await expect(page.getByText('Workspace name must contain 2 to 160 characters.')).toBeVisible();
   await page.getByLabel('Workspace name').fill('Controls renamed');

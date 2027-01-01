@@ -40,6 +40,7 @@
         id="workspace-name"
         name="workspaceName"
         [(ngModel)]="name"
+        [disabled]="!workspace() || saving()"
         (ngModelChange)="clear('name')"
         (blur)="workspaceTouched.set(true)"
         [attr.aria-invalid]="workspaceFieldError() ? 'true' : null"
@@ -47,7 +48,7 @@
         maxlength="160"
         required
         aria-label="Workspace name"
-      /><button mat-flat-button [disabled]="saving()">
+      /><button mat-flat-button [disabled]="!workspace() || saving()">
         {{ saving() ? 'Saving…' : 'Save name' }}
       </button>
     </form>

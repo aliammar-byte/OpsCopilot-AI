@@ -1,4 +1,4 @@
-﻿import { Component, OnDestroy, input, output, signal } from '@angular/core';
+﻿import { Component, OnDestroy, computed, input, output, signal } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { Api, errorMessage } from './api';
@@ -106,12 +106,24 @@ type Outcome = {
         <p role="alert" class="error">{{ error() }}</p>
       }
       @if (busy()) {
-        <p role="status">{{ message() }}</p>
-        <progress
-          [value]="completed()"
-          [max]="rows().length || 1"
-          aria-label="Import progress"
-        ></progress>
+        <div class="import-loading">
+          <div class="import-loading-header" role="status">
+            <span class="import-spinner" aria-hidden="true"></span>
+            <div>
+              <strong>{{ message() }}</strong>
+              @if (phase() === 'importing') {
+                <p class="muted">{{ completed() }} of {{ importTotal() }} rows processed</p>
+              }
+            </div>
+          </div>
+          @if (phase() === 'importing') {
+            <progress
+              [value]="completed()"
+              [max]="importTotal()"
+              aria-label="Import progress"
+            ></progress>
+          }
+        </div>
       }
       @if (rows().length) {
         <p role="status">
@@ -119,7 +131,27 @@ type Outcome = {
           fields and permissions; database relationships and duplicate codes are checked during
           execution.
         </p>
-        <div class="overflow-x-auto">
+        <div class="import-actions">
+          <button
+            type="button"
+            class="primary"
+            [disabled]="busy() || invalid() === rows().length"
+            (click)="execute()"
+          >
+            Import valid rows
+          </button>
+          @if (phase() === 'importing') {
+            <button type="button" class="secondary" [disabled]="stop" (click)="requestStop()">
+              Stop after current batch
+            </button>
+          }
+          @if (outcomes().length) {
+            <button type="button" class="secondary" (click)="report()">
+              Download results JSON
+            </button>
+          }
+        </div>
+        <div class="import-table-wrap" role="region" aria-label="Import preview" tabindex="0">
           <table>
             <thead>
               <tr>
@@ -147,32 +179,15 @@ type Outcome = {
           Showing the first 20 rows. Valid rows commit independently. Failed rows do not undo
           successful rows.
         </p>
-        <div class="import-actions">
-          <button
-            type="button"
-            class="primary"
-            [disabled]="busy() || invalid() === rows().length"
-            (click)="execute()"
-          >
-            Import valid rows
-          </button>
-          @if (busy()) {
-            <button type="button" class="secondary" (click)="stop = true">
-              Stop after current batch
-            </button>
-          }
-          @if (outcomes().length) {
-            <button type="button" class="secondary" (click)="report()">
-              Download results JSON
-            </button>
-          }
-        </div>
       }
       @if (outcomes().length) {
         <p role="status">
-          {{ completed() }} rows processed. {{ failed() }} failed. Correct failed rows and upload
-          again using the same source IDs.
+          {{ completed() }} rows processed. {{ created() }} created, {{ skipped() }} skipped,
+          {{ failed() }} failed. {{ importTotal() - completed() }} rows await confirmation.
         </p>
+        @if (failed()) {
+          <p>Correct failed rows and upload again using the same source IDs.</p>
+        }
       }
       @if (invalid() || failed()) {
         <button type="button" class="secondary" [disabled]="busy()" (click)="downloadFailed()">
@@ -180,7 +195,7 @@ type Outcome = {
         </button>
       }
       @if (failed()) {
-        <div class="overflow-x-auto">
+        <div class="import-table-wrap">
           <table>
             <thead>
               <tr>
@@ -216,11 +231,17 @@ export class ImportCenter implements OnDestroy {
   readonly finished = output<void>();
   readonly rows = signal<Row[]>([]);
   readonly outcomes = signal<Outcome[]>([]);
-  readonly busy = signal(false);
+  readonly phase = signal<'idle' | 'validating' | 'importing'>('idle');
+  readonly busy = computed(() => this.phase() !== 'idle');
+  readonly importTotal = signal(0);
   readonly completed = signal(0);
   readonly error = signal('');
   readonly message = signal('');
   stop = false;
+  requestStop(): void {
+    this.stop = true;
+    this.message.set('Stopping after the current batch...');
+  }
   constructor(
     private readonly api: Api,
     private readonly http: HttpClient,
@@ -237,6 +258,12 @@ export class ImportCenter implements OnDestroy {
   }
   failed(): number {
     return this.outcomes().filter((row) => row.status >= 400).length;
+  }
+  created(): number {
+    return this.outcomes().filter((row) => row.status === 201).length;
+  }
+  skipped(): number {
+    return this.outcomes().filter((row) => row.status === 200).length;
   }
   private save(blob: Blob, name: string): void {
     const url = URL.createObjectURL(blob);
@@ -264,7 +291,7 @@ export class ImportCenter implements OnDestroy {
       this.error.set('Choose a CSV or JSON file no larger than 2 MiB.');
       return;
     }
-    this.busy.set(true);
+    this.phase.set('validating');
     this.message.set('Validating file...');
     try {
       const response = await firstValueFrom(
@@ -283,39 +310,62 @@ export class ImportCenter implements OnDestroy {
     } catch (error) {
       this.error.set(errorMessage(error));
     } finally {
-      this.busy.set(false);
+      this.phase.set('idle');
     }
   }
   async execute(): Promise<void> {
     if (this.busy()) return;
-    this.busy.set(true);
+
     this.error.set('');
     this.stop = false;
-    this.outcomes.set([]);
-    this.completed.set(0);
-    const rows = this.rows()
+    const confirmed =
+      this.completed() < this.importTotal()
+        ? this.outcomes().filter((row) => row.status < 400)
+        : [];
+    const confirmedKeys = new Set(confirmed.map((row) => `${row.kind}:${row.externalId}`));
+    this.outcomes.set(confirmed);
+    this.completed.set(confirmed.length);
+    const eligible = this.rows()
       .filter((row) => !row.error)
       .sort((a, b) => this.order(a.kind) - this.order(b.kind));
+    const rows = eligible.filter((row) => !confirmedKeys.has(`${row.kind}:${row.externalId}`));
+    this.importTotal.set(eligible.length);
+    this.phase.set('importing');
     try {
       for (let offset = 0; offset < rows.length && !this.stop; offset += 50) {
         this.message.set(
-          `Importing rows ${offset + 1} to ${Math.min(offset + 50, rows.length)}...`,
+          `Importing rows ${confirmed.length + offset + 1} to ${Math.min(confirmed.length + offset + 50, eligible.length)}...`,
         );
         const response = await firstValueFrom(
-          this.api.post<{ results: Outcome[] }>(`/imports/execute?kind=${this.kind()}`, {
-            version: 1,
-            rows: rows.slice(offset, offset + 50).map(({ error, ...row }) => row),
-          }),
+          this.api.post<{ results: Outcome[]; interrupted?: boolean }>(
+            `/imports/execute?kind=${this.kind()}`,
+            {
+              version: 1,
+              rows: rows.slice(offset, offset + 50).map(({ error, ...row }) => row),
+            },
+          ),
         );
         this.outcomes.update((current) => [...current, ...response.results]);
         this.completed.set(this.outcomes().length);
+        if (response.interrupted) {
+          this.error.set(
+            'This batch reached the server time limit. Some unconfirmed rows may already be saved. Select Import valid rows again; saved rows will be skipped using the same source IDs.',
+          );
+          break;
+        }
+      }
+      if (this.stop && this.completed() < eligible.length) {
+        this.message.set(
+          'Import stopped after the current batch. Select Import valid rows to continue safely.',
+        );
+        this.error.set(this.message());
       }
     } catch (error) {
       this.error.set(
-        `${errorMessage(error)} Re-upload using the same source IDs to reconcile any completed rows safely.`,
+        `${errorMessage(error)} Select Import valid rows again to retry with the same source IDs.`,
       );
     } finally {
-      this.busy.set(false);
+      this.phase.set('idle');
       this.finished.emit();
     }
   }

@@ -14,6 +14,7 @@ Daily requests and operational data are hard to track across disconnected tools.
 - Expired access tokens rotate through one shared refresh request, with browser state updated on success or expiry.
 - Copilot conversations, document upload and questions, workflow editing and run history.
 - Reports, alerts, forecasts, notifications, and administration screens.
+- CSV/JSON imports with responsive scrollable previews, reduced-motion loading feedback, confirmed-row progress, separate created/skipped/failed counts, and safe continuation after an interrupted batch. Workspace settings remain disabled until their saved values load.
 
 ## Tech stack
 
