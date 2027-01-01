@@ -97,6 +97,13 @@ export class App {
   readonly loading = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly toast = signal<{ text: string; tone: 'success' | 'error' | 'partial' } | null>(null);
+  private toastTimer?: ReturnType<typeof setTimeout>;
+  showToast(text: string, tone: 'success' | 'error' | 'partial' = 'success'): void {
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toast.set({ text, tone });
+    this.toastTimer = setTimeout(() => this.toast.set(null), 4000);
+  }
   readonly dark = signal(localStorage.getItem('ops-theme') === 'dark');
   readonly demoStarting = signal(false);
   readonly authSlow = signal(false);
@@ -258,6 +265,7 @@ export class App {
           ? `${failure.message} The free hosted service may be waking up. Please try again.`
           : failure.message,
     );
+    this.showToast('Operation failed. Review the error on this page.', 'error');
     if (first) queueMicrotask(() => document.getElementById(`${prefix}-${first}`)?.focus());
   }
   touchAuth(field: string): void {
@@ -493,6 +501,7 @@ export class App {
             next: (data) => {
               this.dashboard.set(data);
               this.loading.set(false);
+              this.showToast('Overview loaded.');
             },
             error: (e) => this.fail(e),
           }),
@@ -523,6 +532,7 @@ export class App {
             this.records.set(data.items);
             this.recordTotal.set(data.total);
             this.loading.set(false);
+            this.showToast(`${this.pageTitle()} loaded${data.total ? '.' : ' with no records.'}`);
           },
           error: (e) => this.fail(e),
         }),
@@ -586,6 +596,7 @@ export class App {
         this.recordPage = 1;
         this.select(this.selected());
         this.notice.set(wasEditing ? 'Record updated.' : 'Record created.');
+        this.showToast(this.notice());
       },
       error: (e) => this.fail(e),
     });
@@ -615,6 +626,40 @@ export class App {
     this.neededOn = record.neededOn ?? '';
     this.category = record.category ?? '';
     this.priority = record.priority ?? '';
+    this.error.set('');
+    queueMicrotask(() => {
+      document
+        .getElementById('record-editor')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById('record-title')?.focus({ preventScroll: true });
+    });
+  }
+  deleteRecord(record: RecordItem): void {
+    if (!this.canEditRecord(record) || this.loading()) return;
+    if (!window.confirm(`Delete "${record.title}"? This cannot be undone.`)) return;
+    this.loading.set(true);
+    this.http
+      .delete(`/api/records/${this.selected()}/${record.id}`, { headers: this.headers() })
+      .subscribe({
+        next: () => {
+          if (this.editingId === record.id) this.resetForm();
+          this.select(this.selected());
+          this.notice.set('Record deleted.');
+          this.showToast(this.notice());
+        },
+        error: (error) => this.fail(error),
+      });
+  }
+  importFinished(status: 'success' | 'partial' | 'error'): void {
+    this.select(this.selected());
+    this.showToast(
+      status === 'success'
+        ? 'Import completed. Review the results below.'
+        : status === 'partial'
+          ? 'Import partially completed. Review and retry the remaining rows below.'
+          : 'Import failed. Review the error below.',
+      status,
+    );
   }
   cancelEdit(): void {
     this.resetForm();

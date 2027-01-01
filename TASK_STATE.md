@@ -1,5 +1,11 @@
 # OpsCopilot handoff
 
+## Current task: data management and dashboard (local, unpublished)
+
+- Edit button populated the form above the list without moving focus/viewport; now scrolls to and focuses the form. Added Delete with confirmation, role/tenant enforcement, safeguards for linked records, inventory history and approved requests, audit entries, and blocked re-import of deleted source IDs.
+- Lower-right toast displays load, success and partial import outcomes for four seconds; errors remain in the accessible page alert. Import results remain on the page. Demo seed now has linked records in each newly created isolated workspace.
+- Added API per-kind edit/delete, linked/tombstone and cross-tenant tests; added browser refresh persistence/confirm delete journey. Local checks: 49 unit + 77 integration (14 local SQL), 21 standard browser passed / one opt-in live AI skipped, Angular 409.01 kB, TypeScript/Prettier/.NET whitespace passed. A first browser run used Production rate limits and failed; Testing override rerun passed. Final affected browser rerun after generic error toast passed 9/9. Do not commit, push or deploy without authorization.
+
 ## Current task: workspace import recovery (2027-01-01)
 
 - Uncommitted fix; no push, deployment, production write, migration or paid resource. Preserve the existing import work. Historical checkpoints below are superseded for this task.

@@ -228,7 +228,7 @@ export class ImportCenter implements OnDestroy {
     this.stop = true;
   }
   readonly kind = input('workspace');
-  readonly finished = output<void>();
+  readonly finished = output<'success' | 'partial' | 'error'>();
   readonly rows = signal<Row[]>([]);
   readonly outcomes = signal<Outcome[]>([]);
   readonly phase = signal<'idle' | 'validating' | 'importing'>('idle');
@@ -366,7 +366,15 @@ export class ImportCenter implements OnDestroy {
       );
     } finally {
       this.phase.set('idle');
-      this.finished.emit();
+      this.finished.emit(
+        this.error()
+          ? this.outcomes().length
+            ? 'partial'
+            : 'error'
+          : this.failed()
+            ? 'partial'
+            : 'success',
+      );
     }
   }
   resultMessage(result: Outcome): string {

@@ -42,6 +42,14 @@ public static class DemoEndpoints
                 New("task", "Prepare Q4 supplier review", "Synthetic operational task.", status: "done"),
                 New("policy", "Travel policy", "Synthetic policy: train travel under 500 USD is permitted with manager approval.")
             };
+            records[2].RelatedRecordId = records[0].Id;
+            records[3].RelatedRecordId = records[1].Id;
+            records[4].RelatedRecordId = records[0].Id;
+            records[6].RelatedRecordId = records[5].Id;
+            records[7].RelatedRecordId = records[5].Id;
+            records[8].RelatedRecordId = records[5].Id;
+            records[9].RelatedRecordId = records[6].Id;
+            records[12].RelatedRecordId = records[2].Id;
             var workflow = new Workflow
             {
                 WorkspaceId = workspace.Id,

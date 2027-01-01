@@ -30,6 +30,8 @@ public static class RecordCreation
         var actor = Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
         var fingerprint = "import." + Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(input)));
         var stableId = externalId is null ? Guid.NewGuid() : new Guid(SHA256.HashData(Encoding.UTF8.GetBytes($"{workspace}:{kind}:{externalId}"))[..16]);
+        if (externalId is not null && await db.AuditEvents.AnyAsync(x => x.WorkspaceId == workspace && x.RecordId == stableId && x.Action == "record.deleted", ct))
+            return Results.Conflict(new { error = "This source ID belonged to a deleted record. Choose a new source ID to import a new record." });
         if (externalId is not null && await db.Records.AsNoTracking().AnyAsync(x => x.Id == stableId && x.WorkspaceId == workspace, ct))
         {
             if (role is "member" or "demo" && !await db.Records.AnyAsync(x => x.Id == stableId && x.WorkspaceId == workspace && x.OwnerId == actor, ct)) return Results.Forbid();

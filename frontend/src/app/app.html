@@ -492,10 +492,10 @@
             @if (canCreateKind()) {
               @for (importKind of [selected()]; track importKind) {
                 @defer {
-                  <app-import-center [kind]="importKind" (finished)="select(selected())" />
+                  <app-import-center [kind]="importKind" (finished)="importFinished($event)" />
                 }
               }
-              <section class="panel create-panel">
+              <section class="panel create-panel" id="record-editor">
                 <h2>{{ editingId ? 'Edit' : 'Add' }} {{ selected() }}</h2>
                 <form class="record-form" (ngSubmit)="create()" novalidate>
                   <label
@@ -868,6 +868,13 @@
                         }}</span>
                         @if (canEditRecord(record)) {
                           <button type="button" (click)="edit(record)">Edit</button>
+                          <button
+                            type="button"
+                            (click)="deleteRecord(record)"
+                            [disabled]="loading()"
+                          >
+                            Delete
+                          </button>
                         }
                         @if (
                           record.status === 'pending' &&
@@ -927,3 +934,12 @@
     </div>
   }
 </div>
+@if (toast(); as message) {
+  <div
+    class="operation-toast"
+    [attr.data-tone]="message.tone"
+    [attr.role]="message.tone === 'error' ? 'alert' : 'status'"
+  >
+    {{ message.text }}
+  </div>
+}

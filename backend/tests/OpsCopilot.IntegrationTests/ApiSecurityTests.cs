@@ -27,6 +27,65 @@ public sealed class ApiSecurityTests : IClassFixture<ApiFactory>
     public ApiSecurityTests(ApiFactory factory) { this.factory = factory; client = factory.CreateClient(); }
 
     [Theory]
+    [InlineData("department")]
+    [InlineData("employee")]
+    [InlineData("product")]
+    [InlineData("supplier")]
+    [InlineData("purchase")]
+    [InlineData("expense")]
+    [InlineData("task")]
+    [InlineData("leave")]
+    [InlineData("policy")]
+    [InlineData("document")]
+    public async Task RecordsCanBeEditedAndDeletedWithinTheirWorkspace(string kind)
+    {
+        var email = $"edit-{Guid.NewGuid():N}@example.test";
+        await Register(email);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await Login(email));
+        var created = await client.PostAsJsonAsync($"/api/records/{kind}", new { title = "Original" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var item = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var id = item.GetProperty("id").GetGuid();
+        var update = await client.PatchAsJsonAsync($"/api/records/{kind}/{id}", new
+        {
+            title = "Updated",
+            status = kind is "purchase" or "expense" or "leave" ? "pending" : "open",
+            quantity = kind == "product" && item.GetProperty("quantity").ValueKind == JsonValueKind.Number ? item.GetProperty("quantity").GetInt32() : (int?)null
+        });
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        Assert.Contains("Updated", await (await client.GetAsync($"/api/records/{kind}")).Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/records/{kind}/{id}")).StatusCode);
+        Assert.Equal(0, (await client.GetFromJsonAsync<JsonElement>($"/api/records/{kind}")).GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task DeletionProtectsLinkedRecordsAndKeepsImportTombstones()
+    {
+        var email = $"delete-{Guid.NewGuid():N}@example.test";
+        await Register(email);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await Login(email));
+        var parent = await client.PostAsJsonAsync("/api/imports/execute", new { version = 1, rows = new[] { new { kind = "department", externalId = "parent", data = new { title = "Operations" } } } });
+        var id = (await parent.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("results")[0].GetProperty("detail").GetProperty("id").GetGuid();
+        var child = await client.PostAsJsonAsync("/api/records/employee", new { title = "Team member", relatedRecordId = id });
+        var childId = (await child.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var foreignEmail = $"foreign-{Guid.NewGuid():N}@example.test";
+        await Register(foreignEmail);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await Login(foreignEmail));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/records/department/{id}")).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await Login(email));
+        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync($"/api/records/department/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/records/employee/{childId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/records/department/{id}")).StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<OpsDbContext>();
+            Assert.True(await db.AuditEvents.AnyAsync(x => x.RecordId == id && x.Action == "record.deleted"));
+        }
+        var replay = await client.PostAsJsonAsync("/api/imports/execute", new { version = 1, rows = new[] { new { kind = "department", externalId = "parent", data = new { title = "Operations" } } } });
+        Assert.Equal(409, (await replay.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("results")[0].GetProperty("status").GetInt32());
+    }
+
+    [Theory]
     [InlineData("department", "costCenter", "FIN-01")]
     [InlineData("employee", "jobTitle", "Analyst")]
     [InlineData("leave", "reason", "Family appointment")]

@@ -250,6 +250,28 @@ api.MapPatch("/records/{kind}/{id:guid}", async (string kind, Guid id, UpdateRec
     db.AuditEvents.Add(new AuditEvent { WorkspaceId = workspace, ActorId = Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!), Action = "record.updated", RecordId = id });
     await db.SaveChangesAsync(ct); return Results.Ok(record);
 });
+api.MapDelete("/records/{kind}/{id:guid}", async (string kind, Guid id, ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
+{
+    if (!RecordKinds.Allowed.Contains(kind)) return Results.NotFound();
+    var workspace = Guid.Parse(user.FindFirstValue("workspace")!);
+    var actor = Guid.Parse(user.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
+    var role = user.FindFirstValue(ClaimTypes.Role) ?? "";
+    if (!RecordKinds.CanCreate(kind, role)) return Results.Forbid();
+    var record = await db.Records.SingleOrDefaultAsync(x => x.Id == id && x.WorkspaceId == workspace && x.Kind == kind, ct);
+    if (record is null) return Results.NotFound();
+    if (role is "demo" or "member" && record.OwnerId != actor) return Results.Forbid();
+    if (RecordKinds.RequiresApproval(kind) && record.Status != "pending")
+        return Results.Conflict(new { error = "Decided requests cannot be deleted." });
+    if (await db.Records.AnyAsync(x => x.WorkspaceId == workspace && x.RelatedRecordId == id, ct))
+        return Results.Conflict(new { error = "This record is linked to other records. Remove or reassign those links first." });
+    if (kind == "product" && await db.InventoryMovements.AnyAsync(x => x.WorkspaceId == workspace && x.ProductId == id, ct))
+        return Results.Conflict(new { error = "Products with inventory history cannot be deleted." });
+    db.Records.Remove(record);
+    db.AuditEvents.Add(new AuditEvent { WorkspaceId = workspace, ActorId = actor, Action = "record.deleted", RecordId = id });
+    try { await db.SaveChangesAsync(ct); }
+    catch (DbUpdateException) { return Results.Conflict(new { error = "This record has dependent data and cannot be deleted." }); }
+    return Results.NoContent();
+});
 api.MapPost("/approvals/{id:guid}/{decision}", async (Guid id, string decision, ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
 {
     if (!user.IsInRole("admin") && !user.IsInRole("manager")) return Results.Forbid();
