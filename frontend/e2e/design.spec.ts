@@ -178,5 +178,6 @@ test('demo start shows feedback and enters restricted workspace (fixture API)', 
   await page.getByRole('navigation').getByRole('button', { name: 'Product', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Add record' })).toHaveCount(0);
   await page.getByRole('navigation').getByRole('button', { name: 'Task', exact: true }).click();
+  await page.getByRole('button', { name: 'New task' }).click();
   await expect(page.getByRole('button', { name: 'Add record' })).toBeVisible();
 });

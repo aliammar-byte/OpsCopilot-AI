@@ -143,6 +143,7 @@ test('record field errors remain accessible in the dark theme on mobile', async 
   await page.getByRole('button', { name: 'Use dark theme' }).click();
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
   await page.getByRole('button', { name: 'Task', exact: true }).click();
+  await page.getByRole('button', { name: 'New task' }).click();
   await page.getByRole('button', { name: 'Add record' }).click();
   await expect(page.locator('#record-title')).toHaveAttribute('aria-invalid', 'true');
   await expect(page.locator('#record-title-error')).toBeVisible();
@@ -203,8 +204,10 @@ test('required marks stay beside labels and the brand returns to the correct hom
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
   await page.getByRole('button', { name: 'Task', exact: true }).click();
+  await page.getByRole('button', { name: 'New task' }).click();
   await expect(page.getByRole('heading', { name: 'Add task' })).toBeVisible();
   expect(await misalignedMarks()).toEqual([]);
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'OpsCopilot AI overview' }).click();
   await expect(page.getByText('Good to see you, Avery.')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

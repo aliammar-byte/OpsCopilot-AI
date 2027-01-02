@@ -14,7 +14,7 @@ Daily requests and operational data are hard to track across disconnected tools.
 - Expired access tokens rotate through one shared refresh request, with browser state updated on success or expiry.
 - Copilot conversations, document upload and questions, workflow editing and run history.
 - Reports, alerts, forecasts, notifications, and administration screens.
-- Record Edit focuses and scrolls to its populated form; Delete requires confirmation. Result notifications appear in the lower-right for four seconds while import reports stay visible.
+- Operational records use selectable tables, server-side name sorting, and accessible New/View/Edit/Delete dialogs. Current-page and all-matching selection are distinct. Bulk deletion retains per-record results and normal server safeguards. Result notifications appear in the lower-right for four seconds while import reports stay visible.
 - Administrators can delete all records in a module or empty their workspace data using typed confirmation. The workspace reset retains the account, members, audit history, and AI limits; no control deletes other tenants' data.
 - The top-right core-service indicator checks API and SQL readiness once on load and on manual retry. It shows waking, ready, or unavailable without periodic traffic.
 - CSV/JSON imports with responsive scrollable previews, reduced-motion loading feedback, confirmed-row progress, separate created/skipped/failed counts, and safe continuation after an interrupted batch. Workspace settings remain disabled until their saved values load.
@@ -82,3 +82,5 @@ Public HTTPS, domain routing, and backup restore still need verification on an e
 ## License and author
 
 Copyright 2026 Ali Ammar. No redistribution license has been granted.
+
+Table and dialog behavior follows [Carbon data-table guidance](https://www.carbondesignsystem.com/building-blocks/core/components/data-table/guidelines) and [W3C modal dialog guidance](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/). Native dialogs provide modal focus containment and Escape handling.

@@ -194,7 +194,7 @@ app.MapPost("/api/auth/logout", async (HttpContext context, OpsDbContext db, Can
 
 var api = app.MapGroup("/api").RequireAuthorization();
 api.MapBulkDeletion();
-api.MapGet("/records/{kind}", async (string kind, string? search, string? status, int? page, int? pageSize, ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
+api.MapGet("/records/{kind}", async (string kind, string? search, string? status, int? page, int? pageSize, string? sort, ClaimsPrincipal user, OpsDbContext db, CancellationToken ct) =>
 {
     if (!RecordKinds.Allowed.Contains(kind)) return Results.NotFound();
     var query = RecordVisibility.Query(db, user).Where(x => x.Kind == kind.ToLowerInvariant());
@@ -202,7 +202,8 @@ api.MapGet("/records/{kind}", async (string kind, string? search, string? status
         x.Code != null && x.Code.Contains(search.Trim()) || x.ContactEmail != null && x.ContactEmail.Contains(search.Trim()));
     if (!string.IsNullOrWhiteSpace(status)) query = query.Where(x => x.Status == status.Trim());
     var total = await query.CountAsync(ct); var size = Math.Clamp(pageSize ?? 20, 1, 100); var current = Math.Max(page ?? 1, 1);
-    var items = await query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Skip((current - 1) * size).Take(size).ToListAsync(ct);
+    var ordered = sort switch { "title" => query.OrderBy(x => x.Title).ThenBy(x => x.Id), "title_desc" => query.OrderByDescending(x => x.Title).ThenBy(x => x.Id), _ => query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id) };
+    var items = await ordered.Skip((current - 1) * size).Take(size).ToListAsync(ct);
     return Results.Ok(new { items, total, page = current, pageSize = size });
 });
 api.MapPost("/records/{kind}", (string kind, CreateRecord input, ClaimsPrincipal user, OpsDbContext db, WorkflowRunner workflows, ILogger<Program> logger, CancellationToken ct) =>

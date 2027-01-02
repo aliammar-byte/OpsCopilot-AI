@@ -26,20 +26,24 @@ test('record editing is visible, persists after refresh, and deletion confirms',
     'Policy',
   ]) {
     await page.getByRole('button', { name: kind, exact: true }).click();
+    if (!(await page.locator('#record-editor').evaluate((x: HTMLDialogElement) => x.open)))
+      await page.getByRole('button', { name: /^New / }).click();
     await page.getByPlaceholder('Enter a title').fill(`${kind} original`);
     await page.getByRole('button', { name: 'Add record' }).click();
-    await expect(page.getByRole('heading', { name: `${kind} original` })).toBeVisible();
+    await expect(page.getByText(`${kind} original`, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await expect(page.getByPlaceholder('Enter a title')).toBeFocused();
+    if (!(await page.locator('#record-editor').evaluate((x: HTMLDialogElement) => x.open)))
+      await page.getByRole('button', { name: /^New / }).click();
     await page.getByPlaceholder('Enter a title').fill(`${kind} updated`);
     await page.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByRole('heading', { name: `${kind} updated` })).toBeVisible();
+    await expect(page.getByText(`${kind} updated`, { exact: true })).toBeVisible();
     await page.reload();
     await page.getByRole('button', { name: kind, exact: true }).click();
-    await expect(page.getByRole('heading', { name: `${kind} updated` })).toBeVisible();
-    page.once('dialog', (dialog) => dialog.accept());
+    await expect(page.getByText(`${kind} updated`, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
-    await expect(page.getByRole('heading', { name: `${kind} updated` })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Confirm deletion' }).click();
+    await expect(page.getByText(`${kind} updated`, { exact: true })).toHaveCount(0);
   }
 });
 
@@ -57,16 +61,38 @@ test('owner can empty one module and then reset only workspace data', async ({ p
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByText('Good to see you, Workspace.')).toBeVisible();
   await page.getByRole('button', { name: 'Task', exact: true }).click();
+  if (!(await page.locator('#record-editor').evaluate((x: HTMLDialogElement) => x.open)))
+    await page.getByRole('button', { name: /^New / }).click();
   await page.getByPlaceholder('Enter a title').fill('Disposable task');
   await page.getByRole('button', { name: 'Add record' }).click();
-  await expect(page.getByRole('heading', { name: 'Disposable task' })).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Delete all records in this module' }),
-  ).toBeDisabled();
-  await page.getByLabel('Type DELETE TASK to confirm').fill('DELETE TASK');
-  await page.getByRole('button', { name: 'Delete all records in this module' }).click();
-  await expect(page.getByRole('heading', { name: 'Disposable task' })).toHaveCount(0);
+  await expect(page.getByText('Disposable task', { exact: true })).toBeVisible();
+  const token = await page.evaluate(() => sessionStorage.getItem('ops-token'));
+  for (let i = 0; i < 24; i++) {
+    const created = await page.request.post('/api/records/task', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { title: `Selection task ${String(i).padStart(2, '0')}` },
+    });
+    expect(created.status()).toBe(201);
+  }
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByText('25 records', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /Name/ }).click();
+  await expect(page.locator('tbody tr').first()).toContainText('Disposable task');
+  await page.getByLabel('Select current page', { exact: true }).check();
+  await expect(page.getByText('20 selected', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Select all 25 matching records' }).click();
+  await expect(page.getByText('25 selected', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete selected', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Delete 25 records?' })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).focus();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Delete selected', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'Delete selected', exact: true }).click();
+  await page.getByRole('button', { name: 'Confirm deletion' }).click();
+  await expect(page.getByText('Disposable task', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Department', exact: true }).click();
+  if (!(await page.locator('#record-editor').evaluate((x: HTMLDialogElement) => x.open)))
+    await page.getByRole('button', { name: /^New / }).click();
   await page.getByPlaceholder('Enter a title').fill('Disposable department');
   await page.getByRole('button', { name: 'Add record' }).click();
   await page.getByRole('button', { name: 'Administration', exact: true }).click();
@@ -81,5 +107,5 @@ test('owner can empty one module and then reset only workspace data', async ({ p
   await expect(page.getByText(/operational records deleted/)).toBeVisible();
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
   await page.getByRole('button', { name: 'Department', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Disposable department' })).toHaveCount(0);
+  await expect(page.getByText('Disposable department', { exact: true })).toHaveCount(0);
 });

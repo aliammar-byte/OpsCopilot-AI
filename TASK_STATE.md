@@ -1,5 +1,12 @@
 # OpsCopilot handoff
 
+## Current task: operational table and dialog redesign (2027-01-02, local)
+
+- All operational record pages now use responsive semantic tables with module details, native create/edit/view/delete dialogs, checkbox selection, current-page/all-matching selection, name sorting, and per-row deletion results. Existing APIs enforce tenant, relationship, stock-history and approval protections. No schema migration.
+- Dashboard cards received spacing/typography and subtle reduced-motion-aware polish. Loading record counts no longer show zero during reads. Imports remain available.
+- Tests: 23 browser journeys passed, one opt-in live AI skipped; 49 unit tests passed on rerun after an intermittent PDF test failure. 85 integration tests passed including local SQL Server, with zero skipped. TypeScript (app/spec), Prettier, .NET whitespace and warning-free Release build passed. Rebuilt local API container; Angular production bundle 420.04 kB. No commit/push/deployment or existing user-data deletion.
+
+
 ## Current task: tenant-scoped bulk deletion (local, unpublished)
 
 - Administrators can delete all records in one module with a typed phrase, or empty operational data across their workspace from Administration. The latter removes SQL operational data and the workspace's Qdrant collection; accounts, membership, audit events, authentication and AI usage limits remain. No cross-tenant or server-wide database wipe is exposed.

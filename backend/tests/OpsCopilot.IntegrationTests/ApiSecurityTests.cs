@@ -27,6 +27,24 @@ public sealed class ApiSecurityTests : IClassFixture<ApiFactory>
     public ApiSecurityTests(ApiFactory factory) { this.factory = factory; client = factory.CreateClient(); }
 
     [Fact]
+    public async Task RecordSortingPrecedesPaginationAndRemainsTenantScoped()
+    {
+        var email = $"sort-{Guid.NewGuid():N}@example.test";
+        await Register(email);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await Login(email));
+        foreach (var title in new[] { "Zulu", "Alpha", "Bravo" })
+            Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/records/task", new { title })).StatusCode);
+        var ascending = await client.GetFromJsonAsync<JsonElement>("/api/records/task?sort=title&pageSize=1&page=2");
+        Assert.Equal("Bravo", ascending.GetProperty("items")[0].GetProperty("title").GetString());
+        var descending = await client.GetFromJsonAsync<JsonElement>("/api/records/task?sort=title_desc&pageSize=1");
+        Assert.Equal("Zulu", descending.GetProperty("items")[0].GetProperty("title").GetString());
+        var other = $"sort-other-{Guid.NewGuid():N}@example.test";
+        await Register(other);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await Login(other));
+        Assert.Equal(0, (await client.GetFromJsonAsync<JsonElement>("/api/records/task?sort=title")).GetProperty("total").GetInt32());
+    }
+
+    [Fact]
     public async Task ReadinessChecksDatabaseWithoutAuthentication()
     {
         var response = await client.GetAsync("/api/readiness");

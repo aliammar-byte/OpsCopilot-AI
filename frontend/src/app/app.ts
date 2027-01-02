@@ -1,7 +1,7 @@
 import { ImportCenter } from './import-center';
 import { Component, signal } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Subscription } from 'rxjs';
+import { Subscription, firstValueFrom } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { AiStudio } from './ai-studio';
 import { DocumentCenter } from './document-center';
@@ -98,8 +98,6 @@ export class App {
   readonly error = signal('');
   readonly notice = signal('');
   readonly deletingModule = signal(false);
-  bulkDeletePhrase = '';
-  private bulkDeleteOperation?: { kind: string; id: string };
   readonly toast = signal<{ text: string; tone: 'success' | 'error' | 'partial' } | null>(null);
   readonly serviceStatus = signal<'checking' | 'ready' | 'unavailable'>('checking');
   private readinessRequest?: Subscription;
@@ -490,11 +488,10 @@ export class App {
     this.error.set('');
   }
   select(kind: string): void {
+    this.selectedIds.set(new Set());
     this.navigation.unsubscribe();
     this.navigation = new Subscription();
     if (this.selected() !== kind) {
-      this.bulkDeletePhrase = '';
-      this.bulkDeleteOperation = undefined;
       this.records.set([]);
       this.recordTotal.set(0);
       this.notice.set('');
@@ -547,7 +544,7 @@ export class App {
     this.navigation.add(
       this.http
         .get<Page>(
-          `${this.base}/api/records/${kind}?search=${encodeURIComponent(this.search)}&status=${encodeURIComponent(this.statusFilter)}&page=${this.recordPage}`,
+          `${this.base}/api/records/${kind}?search=${encodeURIComponent(this.search)}&status=${encodeURIComponent(this.statusFilter)}&page=${this.recordPage}&sort=${this.sortOrder}`,
           { headers: this.headers() },
         )
         .subscribe({
@@ -615,6 +612,7 @@ export class App {
     request.subscribe({
       next: () => {
         const wasEditing = this.editingId !== null;
+        this.closeDialog('record-editor');
         this.resetForm();
         this.recordPage = 1;
         this.select(this.selected());
@@ -650,70 +648,167 @@ export class App {
     this.category = record.category ?? '';
     this.priority = record.priority ?? '';
     this.error.set('');
-    queueMicrotask(() => {
-      document
-        .getElementById('record-editor')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      document.getElementById('record-title')?.focus({ preventScroll: true });
-    });
+    this.openDialog('record-editor');
   }
   deleteRecord(record: RecordItem): void {
-    if (!this.canEditRecord(record) || this.loading()) return;
-    if (!window.confirm(`Delete "${record.title}"? This cannot be undone.`)) return;
-    this.loading.set(true);
-    this.http
-      .delete(`/api/records/${this.selected()}/${record.id}`, { headers: this.headers() })
-      .subscribe({
-        next: () => {
-          if (this.editingId === record.id) this.resetForm();
-          this.select(this.selected());
-          this.notice.set('Record deleted.');
-          this.showToast(this.notice());
-        },
-        error: (error) => this.fail(error),
-      });
+    if (!this.canEditRecord(record)) return;
+    this.deleteTargets.set([record]);
+    this.openDialog('delete-dialog');
   }
-  deleteAllModuleRecords(): void {
-    const kind = this.selected();
-    const phrase = `DELETE ${kind.toUpperCase()}`;
-    if (
-      this.role() !== 'admin' ||
-      this.isDemo() ||
-      this.deletingModule() ||
-      this.bulkDeletePhrase !== phrase
-    )
-      return;
+
+  readonly selectedIds = signal<Set<string>>(new Set());
+  readonly selectionBusy = signal(false);
+  readonly deleteTargets = signal<RecordItem[]>([]);
+  readonly viewedRecord = signal<RecordItem | null>(null);
+  readonly deletionResults = signal<{ id: string; title: string; message: string }[]>([]);
+  private selectionRecords: RecordItem[] = [];
+  private dialogInvoker?: HTMLElement;
+  sortOrder = 'created';
+  emptySelection(): Set<string> {
+    return new Set();
+  }
+  toggleRecord(id: string): void {
+    const ids = new Set(this.selectedIds());
+    ids.has(id) ? ids.delete(id) : ids.add(id);
+    this.selectedIds.set(ids);
+  }
+  pageSelected(): boolean {
+    return this.records().length > 0 && this.records().every((x) => this.selectedIds().has(x.id));
+  }
+  pagePartSelected(): boolean {
+    return !this.pageSelected() && this.records().some((x) => this.selectedIds().has(x.id));
+  }
+  togglePage(checked: boolean): void {
+    this.selectedIds.set(new Set(checked ? this.records().map((x) => x.id) : []));
+    this.selectionRecords = this.records();
+  }
+  async selectAllMatching(): Promise<void> {
+    if (this.selectionBusy()) return;
+    this.selectionBusy.set(true);
+    const kind = this.selected(),
+      search = this.search,
+      status = this.statusFilter;
+    const rows: RecordItem[] = [];
+    try {
+      for (let page = 1; ; page++) {
+        const result = await firstValueFrom(
+          this.http.get<Page>(
+            `/api/records/${kind}?search=${encodeURIComponent(search)}&status=${encodeURIComponent(status)}&pageSize=100&page=${page}&sort=${this.sortOrder}`,
+            { headers: this.headers() },
+          ),
+        );
+        rows.push(...result.items);
+        if (rows.length >= result.total || result.items.length === 0) break;
+      }
+      if (kind === this.selected() && search === this.search && status === this.statusFilter) {
+        this.selectionRecords = rows;
+        this.selectedIds.set(new Set(rows.map((x) => x.id)));
+      }
+    } catch (error) {
+      this.fail(error);
+    } finally {
+      this.selectionBusy.set(false);
+    }
+  }
+  confirmSelection(): void {
+    const unique = new Map([...this.selectionRecords, ...this.records()].map((x) => [x.id, x]));
+    this.deleteTargets.set([...unique.values()].filter((x) => this.selectedIds().has(x.id)));
+    this.openDialog('delete-dialog');
+  }
+  async executeSelectionDelete(): Promise<void> {
+    if (this.deletingModule()) return;
     this.deletingModule.set(true);
+    const kind = this.selected();
+    const results: { id: string; title: string; message: string }[] = [];
+    for (const record of this.deleteTargets()) {
+      try {
+        await firstValueFrom(
+          this.http.delete(`/api/records/${kind}/${record.id}`, { headers: this.headers() }),
+        );
+        results.push({ id: record.id, title: record.title, message: 'Deleted' });
+      } catch (error) {
+        results.push({ id: record.id, title: record.title, message: parseApiError(error).message });
+      }
+    }
+    this.deletingModule.set(false);
+    this.closeDialog('delete-dialog');
+    this.deletionResults.set(results);
+    this.recordPage = 1;
+    this.select(kind);
+    const count = results.filter((x) => x.message === 'Deleted').length;
+    this.showToast(
+      `${count} deleted; ${results.length - count} blocked or failed.`,
+      count === results.length ? 'success' : 'partial',
+    );
+  }
+  openDialog(id: string): void {
+    this.dialogInvoker = document.activeElement as HTMLElement;
+    setTimeout(() => {
+      (document.getElementById(id) as HTMLDialogElement)?.showModal();
+      if (id === 'record-editor') document.getElementById('record-title')?.focus();
+    });
+  }
+  closeDialog(id: string): void {
+    (document.getElementById(id) as HTMLDialogElement)?.close();
+    this.dialogInvoker?.focus();
+  }
+  openCreate(): void {
+    this.resetForm();
     this.error.set('');
-    if (this.bulkDeleteOperation?.kind !== kind)
-      this.bulkDeleteOperation = { kind, id: crypto.randomUUID() };
-    const operationId = this.bulkDeleteOperation.id;
-    this.http
-      .post<{ deleted: number; alreadyCompleted: boolean }>(
-        `/api/records/${kind}/delete-all`,
-        { phrase, operationId },
-        { headers: this.headers() },
-      )
-      .subscribe({
-        next: (result) => {
-          this.deletingModule.set(false);
-          this.bulkDeletePhrase = '';
-          this.bulkDeleteOperation = undefined;
-          this.recordPage = 1;
-          this.resetForm();
-          this.select(kind);
-          this.notice.set(
-            result.alreadyCompleted
-              ? 'This deletion was already completed.'
-              : `${result.deleted} ${kind} records deleted.`,
-          );
-          this.showToast(this.notice());
-        },
-        error: (error) => {
-          this.deletingModule.set(false);
-          this.fail(error);
-        },
-      });
+    this.openDialog('record-editor');
+  }
+  viewRecord(record: RecordItem): void {
+    this.viewedRecord.set(record);
+    this.openDialog('view-dialog');
+  }
+  recordDetails(record: RecordItem): { label: string; value: string }[] {
+    return Object.entries(record)
+      .filter(([key, value]) => value !== null && value !== '' && !['id', 'ownerId'].includes(key))
+      .map(([label, value]) => ({ label: label.replace(/([A-Z])/g, ' $1'), value: String(value) }));
+  }
+  sortRecords(): void {
+    this.sortOrder = this.sortOrder === 'title' ? 'title_desc' : 'title';
+    this.recordPage = 1;
+    this.select(this.selected());
+  }
+  detailColumn(): string {
+    return (
+      (
+        {
+          employee: 'Job title',
+          department: 'Cost center',
+          product: 'Stock / unit',
+          supplier: 'Contact',
+          purchase: 'Amount',
+          expense: 'Category / amount',
+          leave: 'Dates',
+          task: 'Priority / due',
+          policy: 'Code',
+        } as Record<string, string>
+      )[this.selected()] ?? 'Details'
+    );
+  }
+  detailValue(record: RecordItem): string {
+    switch (this.selected()) {
+      case 'employee':
+        return record.jobTitle ?? 'Not set';
+      case 'department':
+        return record.costCenter ?? 'Not set';
+      case 'product':
+        return `${record.quantity ?? 0} ${record.unit ?? 'units'}`;
+      case 'supplier':
+        return record.contactEmail ?? record.phone ?? 'Not set';
+      case 'purchase':
+        return String(record.amount ?? 'Not set');
+      case 'expense':
+        return `${record.category ?? 'Not set'} / ${record.amount ?? 'Not set'}`;
+      case 'leave':
+        return `${record.startOn ?? 'Not set'} to ${record.endOn ?? 'Not set'}`;
+      case 'task':
+        return `${record.priority ?? 'Normal'} / ${record.dueOn ?? 'No due date'}`;
+      default:
+        return record.code ?? 'Not set';
+    }
   }
   importFinished(status: 'success' | 'partial' | 'error'): void {
     this.select(this.selected());
@@ -727,6 +822,7 @@ export class App {
     );
   }
   cancelEdit(): void {
+    this.closeDialog('record-editor');
     this.resetForm();
   }
   private resetForm(): void {

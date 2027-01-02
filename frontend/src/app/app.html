@@ -529,8 +529,20 @@
                   <app-import-center [kind]="importKind" (finished)="importFinished($event)" />
                 }
               }
-              <section class="panel create-panel" id="record-editor">
-                <h2>{{ editingId ? 'Edit' : 'Add' }} {{ selected() }}</h2>
+              <button type="button" class="primary" (click)="openCreate()">
+                New {{ selected() }}
+              </button>
+              <dialog
+                id="record-editor"
+                class="record-dialog"
+                aria-labelledby="editor-heading"
+                (cancel)="cancelEdit()"
+              >
+                <h2 id="editor-heading">{{ editingId ? 'Edit' : 'Add' }} {{ selected() }}</h2>
+                <button type="button" (click)="cancelEdit()">Close</button>
+                @if (error()) {
+                  <p role="alert" class="error">{{ error() }}</p>
+                }
                 <form class="record-form" (ngSubmit)="create()" novalidate>
                   <label
                     >Title <span class="required-mark" aria-hidden="true">*</span
@@ -773,13 +785,15 @@
                     <button type="button" (click)="cancelEdit()">Cancel edit</button>
                   }
                 </form>
-              </section>
+              </dialog>
             }
-            <section class="panel list-panel">
+            <section class="panel list-panel" [attr.aria-busy]="loading()">
               <div class="list-head">
                 <div>
                   <h2>{{ pageTitle() }} directory</h2>
-                  <p class="muted record-count">{{ recordTotal() }} records</p>
+                  <p class="muted record-count">
+                    {{ loading() ? 'Loading records...' : recordTotal() + ' records' }}
+                  </p>
                 </div>
                 <div class="search">
                   <input
@@ -821,116 +835,122 @@
                   }
                 </div>
               } @else {
-                <div class="record-list">
-                  <div class="record-column-head" aria-hidden="true">
-                    <span>Record details</span><span>Metrics</span><span>Status &amp; actions</span>
+                @if (selectedIds().size) {
+                  <div class="selection-toolbar" aria-live="polite">
+                    <span>{{ selectedIds().size }} selected</span>
+                    <button
+                      type="button"
+                      (click)="selectAllMatching()"
+                      [disabled]="loading() || selectionBusy()"
+                    >
+                      Select all {{ recordTotal() }} matching records
+                    </button>
+                    <button type="button" (click)="selectedIds.set(emptySelection())">
+                      Clear selection
+                    </button>
+                    @if (selectedIds().size && canCreateKind()) {
+                      <button type="button" class="danger-button" (click)="confirmSelection()">
+                        Delete selected
+                      </button>
+                    }
                   </div>
-                  @for (record of records(); track record.id) {
-                    <article class="record">
-                      <div class="record-info">
-                        <div class="record-identity">
-                          <span
-                            class="record-symbol"
-                            [attr.data-icon]="selected()"
-                            aria-hidden="true"
-                          ></span>
-                          <div>
-                            <h3>{{ record.title }}</h3>
-                            <p>{{ record.description || 'No description' }}</p>
-                          </div>
-                        </div>
-                        @if (record.code) {
-                          <p>Code: {{ record.code }}</p>
-                        }
-                        @if (record.contactEmail) {
-                          <p>Email: {{ record.contactEmail }}</p>
-                        }
-                        @if (record.costCenter) {
-                          <p>Cost center: {{ record.costCenter }}</p>
-                        }
-                        @if (record.jobTitle) {
-                          <p>Job title: {{ record.jobTitle }}</p>
-                        }
-                        @if (record.reason) {
-                          <p>Reason: {{ record.reason }}</p>
-                        }
-                        @if (record.unit) {
-                          <p>Unit: {{ record.unit }}</p>
-                        }
-                        @if (record.phone) {
-                          <p>Phone: {{ record.phone }}</p>
-                        }
-                        @if (record.neededOn) {
-                          <p>Needed by {{ record.neededOn }}</p>
-                        }
-                        @if (record.category) {
-                          <p>Category: {{ record.category }}</p>
-                        }
-                        @if (record.priority) {
-                          <p>Priority: {{ record.priority }}</p>
-                        }
-                        @if (record.startOn) {
-                          <p>From {{ record.startOn }} to {{ record.endOn }}</p>
-                        }
-                        @if (record.dueOn) {
-                          <p>Due {{ record.dueOn }}</p>
-                        }
-                        @if (record.occurredOn) {
-                          <p>On {{ record.occurredOn }}</p>
-                        }
-                        @if (
-                          record.relatedRecordId && relatedTitle(record.relatedRecordId);
-                          as linked
-                        ) {
-                          <p>{{ relatedKind() }}: {{ linked }}</p>
-                        }
-                      </div>
-                      <div class="record-metrics">
-                        @if (record.amount !== null) {
-                          <span>{{ record.amount }}</span>
-                        }
-                        @if (record.quantity !== null) {
-                          <span>{{ record.quantity }} units</span>
-                        }
-                        @if (record.reorderLevel !== null) {
-                          <span>Reorder at {{ record.reorderLevel }}</span>
-                        }
-                      </div>
-                      <div class="record-meta">
-                        <span class="badge" [attr.data-status]="record.status">{{
-                          record.status.replaceAll('_', ' ')
-                        }}</span>
-                        @if (canEditRecord(record)) {
-                          <button type="button" (click)="edit(record)">Edit</button>
-                          <button
-                            type="button"
-                            (click)="deleteRecord(record)"
-                            [disabled]="loading()"
-                          >
-                            Delete
-                          </button>
-                        }
-                        @if (
-                          record.status === 'pending' &&
-                          (role() === 'admin' || role() === 'manager')
-                        ) {
-                          <button
-                            class="approve-button"
-                            (click)="decide(record.id, 'approved')"
-                            [disabled]="loading()"
-                          >
-                            Approve</button
-                          ><button
-                            class="reject-button"
-                            (click)="decide(record.id, 'rejected')"
-                            [disabled]="loading()"
-                          >
-                            Reject
-                          </button>
-                        }
-                      </div>
-                    </article>
-                  }
+                }
+                <div
+                  class="directory-scroll"
+                  tabindex="0"
+                  role="region"
+                  [attr.aria-label]="pageTitle() + ' table'"
+                >
+                  <table class="directory-table">
+                    <caption class="sr-only">
+                      {{
+                        pageTitle()
+                      }}
+                      records. Selection applies to this page unless all matching records is chosen.
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th>
+                          <input
+                            type="checkbox"
+                            aria-label="Select current page"
+                            [checked]="pageSelected()"
+                            [indeterminate]="pagePartSelected()"
+                            (change)="togglePage($any($event.target).checked)"
+                          />
+                        </th>
+                        <th
+                          [attr.aria-sort]="
+                            sortOrder === 'title'
+                              ? 'ascending'
+                              : sortOrder === 'title_desc'
+                                ? 'descending'
+                                : 'none'
+                          "
+                        >
+                          <button (click)="sortRecords()">Name</button>
+                        </th>
+                        <th>{{ detailColumn() }}</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (record of records(); track record.id) {
+                        <tr [class.selected-row]="selectedIds().has(record.id)">
+                          <td>
+                            <input
+                              type="checkbox"
+                              [attr.aria-label]="'Select ' + record.title"
+                              [checked]="selectedIds().has(record.id)"
+                              (change)="toggleRecord(record.id)"
+                            />
+                          </td>
+                          <td>
+                            <strong>{{ record.title }}</strong>
+                            @if (record.code) {
+                              <small>Code: {{ record.code }}</small>
+                            }
+                            @if (record.contactEmail) {
+                              <small>Email: {{ record.contactEmail }}</small>
+                            }
+                            @if (
+                              record.relatedRecordId && relatedTitle(record.relatedRecordId);
+                              as linked
+                            ) {
+                              <small>{{ relatedKind() }}: {{ linked }}</small>
+                            }
+                            <small>{{ record.description || 'No description' }}</small>
+                          </td>
+                          <td>
+                            {{ detailValue(record) }}
+                            @if (record.reorderLevel !== null) {
+                              <small>Reorder at {{ record.reorderLevel }}</small>
+                            }
+                          </td>
+                          <td>
+                            <span class="badge" [attr.data-status]="record.status">{{
+                              record.status.replaceAll('_', ' ')
+                            }}</span>
+                          </td>
+                          <td class="table-actions">
+                            <button (click)="viewRecord(record)">View</button>
+                            @if (canEditRecord(record)) {
+                              <button (click)="edit(record)">Edit</button
+                              ><button (click)="deleteRecord(record)">Delete</button>
+                            }
+                            @if (
+                              record.status === 'pending' &&
+                              (role() === 'admin' || role() === 'manager')
+                            ) {
+                              <button (click)="decide(record.id, 'approved')">Approve</button
+                              ><button (click)="decide(record.id, 'rejected')">Reject</button>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
                 </div>
                 <div class="pagination" aria-label="Record pages">
                   <button
@@ -950,41 +970,48 @@
                   </button>
                 </div>
               }
-              @if (role() === 'admin' && !isDemo()) {
-                <section class="bulk-delete-panel" aria-labelledby="module-delete-title">
-                  <div>
-                    <h2 id="module-delete-title">Delete all {{ selected() }} records</h2>
-                    <p>
-                      Deletes every {{ selected() }} record in this workspace. Linked records in
-                      other modules must be deleted first. Decided requests and products with
-                      inventory history must be handled through normal controls or the workspace
-                      reset. Audit history is retained.
-                    </p>
-                  </div>
-                  <label [for]="'bulk-delete-' + selected()"
-                    >Type DELETE {{ selected().toUpperCase() }} to confirm</label
-                  >
-                  <div class="bulk-delete-actions">
-                    <input
-                      [id]="'bulk-delete-' + selected()"
-                      [(ngModel)]="bulkDeletePhrase"
-                      [name]="'bulkDelete-' + selected()"
-                      autocomplete="off"
-                    />
-                    <button
-                      type="button"
-                      class="danger-button"
-                      (click)="deleteAllModuleRecords()"
-                      [disabled]="
-                        bulkDeletePhrase !== 'DELETE ' + selected().toUpperCase() ||
-                        deletingModule()
-                      "
-                      [attr.aria-busy]="deletingModule()"
-                    >
-                      {{ deletingModule() ? 'Deleting…' : 'Delete all records in this module' }}
-                    </button>
-                  </div>
-                </section>
+            </section>
+          }
+          <dialog
+            id="delete-dialog"
+            class="record-dialog"
+            aria-labelledby="delete-heading"
+            (cancel)="deletingModule() ? $event.preventDefault() : closeDialog('delete-dialog')"
+          >
+            <h2 id="delete-heading">Delete {{ deleteTargets().length }} records?</h2>
+            <p>
+              This cannot be undone. Linked records, decided requests, and inventory history remain
+              protected. Each record is checked separately; successful deletions are retained if
+              another record is blocked.
+            </p>
+            <button autofocus (click)="closeDialog('delete-dialog')" [disabled]="deletingModule()">
+              Cancel
+            </button>
+            <button
+              class="danger-button"
+              (click)="executeSelectionDelete()"
+              [disabled]="deletingModule()"
+            >
+              {{ deletingModule() ? 'Deleting...' : 'Confirm deletion' }}
+            </button>
+          </dialog>
+          <dialog id="view-dialog" class="record-dialog" aria-labelledby="view-heading">
+            @if (viewedRecord(); as item) {
+              <h2 id="view-heading">{{ item.title }}</h2>
+              <dl>
+                @for (field of recordDetails(item); track field.label) {
+                  <dt>{{ field.label }}</dt>
+                  <dd>{{ field.value }}</dd>
+                }
+              </dl>
+            }
+            <button autofocus (click)="closeDialog('view-dialog')">Close</button>
+          </dialog>
+          @if (deletionResults().length) {
+            <section class="panel deletion-results" aria-label="Deletion results">
+              <h2>Deletion results</h2>
+              @for (result of deletionResults(); track result.id) {
+                <p>{{ result.title }}: {{ result.message }}</p>
               }
             </section>
           }

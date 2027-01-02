@@ -108,3 +108,5 @@
 - Final readiness checks: 49 unit + 78 integration tests passed (including local SQL), 22 standard browser journeys passed / one opt-in live AI journey skipped. Rebuilt local API container returned 200 `{ "status": "ready" }` against SQL Server. Angular production initial bundle 411.46 kB; TypeScript, Prettier and .NET whitespace checks passed. No commit/push/deployment.
 
 - Publication authorized for core readiness status. Stage only the verified files, push main, publish Pages, verify Render live SHA and public endpoints.
+
+- 2027-01-02: Operational tables and native modal editors replace permanent forms/list cards/delete-all panels. Added explicit page/all-matching selection, server-side name sorting, per-record bulk outcomes and focus handling. Browser regression: 23 passed/one opt-in AI skipped. Unit suite: 49 passed after intermittent unrelated PDF extraction failure. 85 integration tests passed including local SQL Server; TypeScript app/spec, Prettier, .NET whitespace, warning-free Release build and API Docker build passed. Production Angular initial bundle 420.04 kB. No publication.

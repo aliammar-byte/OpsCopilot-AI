@@ -24,6 +24,8 @@ test('module details persist through forms and can be cleared', async ({ page })
   ] as const;
   for (const field of fields) {
     await page.getByRole('button', { name: field.kind, exact: true }).click();
+    if (!(await page.locator('#record-editor').evaluate((x: HTMLDialogElement) => x.open)))
+      await page.getByRole('button', { name: /^New / }).click();
     await page.getByPlaceholder('Enter a title').fill(`${field.kind} detail`);
     await page.getByLabel(field.label).fill(field.value);
     if (field.kind === 'Leave') {
@@ -31,22 +33,21 @@ test('module details persist through forms and can be cleared', async ({ page })
       await page.getByLabel('End date').fill('2027-01-02');
     }
     await page.getByRole('button', { name: 'Add record' }).click();
-    await expect(
-      page.getByText(
-        field.kind === 'Purchase' ? `Needed by ${field.value}` : `${field.label}: ${field.value}`,
-        { exact: true },
-      ),
-    ).toBeVisible();
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await expect(page.getByRole('dialog').getByText(field.value, { exact: true })).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   }
   await page.getByRole('button', { name: 'Task', exact: true }).click();
+  if (!(await page.locator('#record-editor').evaluate((x: HTMLDialogElement) => x.open)))
+    await page.getByRole('button', { name: /^New / }).click();
   await page.getByPlaceholder('Enter a title').fill('Task detail');
   await page.getByLabel('Priority').selectOption('high');
   await page.getByRole('button', { name: 'Add record' }).click();
-  await expect(page.getByText('Priority: high')).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'high / No due date', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Edit' }).click();
   await page.getByLabel('Priority').selectOption('');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByText('Priority: high')).toHaveCount(0);
+  await expect(page.getByRole('cell', { name: 'high / No due date', exact: true })).toHaveCount(0);
 });
 
 test('analytics, inventory movement, and administration controls use stored data', async ({
@@ -63,6 +64,8 @@ test('analytics, inventory movement, and administration controls use stored data
   await page.getByLabel('Password').fill('BrowserTestPassword123!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByRole('button', { name: 'Product', exact: true }).click();
+  if (!(await page.locator('#record-editor').evaluate((x: HTMLDialogElement) => x.open)))
+    await page.getByRole('button', { name: /^New / }).click();
   await page.getByPlaceholder('Enter a title').fill('At reorder limit');
   await page.getByRole('spinbutton', { name: 'Quantity' }).fill('5');
   await page.getByRole('spinbutton', { name: 'Reorder level' }).fill('5');
@@ -115,6 +118,7 @@ test('analytics, inventory movement, and administration controls use stored data
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
   await page.getByRole('button', { name: 'Task', exact: true }).click();
+  await page.getByRole('button', { name: /^New / }).click();
   await expect(page.getByPlaceholder('Enter a title')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
@@ -217,12 +221,16 @@ test('workspace owner can create records and approve a purchase', async ({ page 
   await expect(page.getByText('Good to see you, Avery.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Department', exact: true }).click();
+  if (!(await page.locator('#record-editor').evaluate((x: HTMLDialogElement) => x.open)))
+    await page.getByRole('button', { name: /^New / }).click();
   await page.getByPlaceholder('Enter a title').fill('Operations');
   await page.getByLabel('Code').fill('OPS');
   await page.getByRole('button', { name: 'Add record' }).click();
   await expect(page.getByText('Operations', { exact: true })).toBeVisible();
   await expect(page.getByText('Code: OPS')).toBeVisible();
   await page.getByRole('button', { name: 'Employee', exact: true }).click();
+  if (!(await page.locator('#record-editor').evaluate((x: HTMLDialogElement) => x.open)))
+    await page.getByRole('button', { name: /^New / }).click();
   await page.getByPlaceholder('Enter a title').fill('Jordan Lee');
   await page.getByLabel('Contact email').fill('jordan@example.test');
   await page.getByLabel('Department').selectOption({ label: 'Operations' });
@@ -232,6 +240,8 @@ test('workspace owner can create records and approve a purchase', async ({ page 
   await expect(page.getByText('department: Operations')).toBeVisible();
 
   await page.getByRole('button', { name: 'Product', exact: true }).click();
+  if (!(await page.locator('#record-editor').evaluate((x: HTMLDialogElement) => x.open)))
+    await page.getByRole('button', { name: /^New / }).click();
   await page.getByPlaceholder('Enter a title').fill('Printer paper');
   await page.getByRole('spinbutton', { name: 'Quantity' }).fill('4');
   await page.getByRole('spinbutton', { name: 'Reorder level' }).fill('6');
@@ -246,6 +256,8 @@ test('workspace owner can create records and approve a purchase', async ({ page 
   await expect(page.getByText('Reorder at 8')).toBeVisible();
 
   await page.getByRole('button', { name: 'Task', exact: true }).click();
+  if (!(await page.locator('#record-editor').evaluate((x: HTMLDialogElement) => x.open)))
+    await page.getByRole('button', { name: /^New / }).click();
   await page.getByPlaceholder('Enter a title').fill('Review stock');
   await page.getByRole('button', { name: 'Add record' }).click();
   await page.getByRole('button', { name: 'Edit' }).click();
@@ -254,6 +266,8 @@ test('workspace owner can create records and approve a purchase', async ({ page 
   await expect(page.getByText('done', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Purchase', exact: true }).click();
+  if (!(await page.locator('#record-editor').evaluate((x: HTMLDialogElement) => x.open)))
+    await page.getByRole('button', { name: /^New / }).click();
   await page.getByPlaceholder('Enter a title').fill('Paper restock');
   await page.getByRole('button', { name: 'Add record' }).click();
   await expect(page.getByText('Paper restock')).toBeVisible();
@@ -311,6 +325,8 @@ test('demo sessions isolate tasks and reject sensitive writes', async ({ browser
     await firstPage.getByRole('button', { name: 'Explore a one-hour sample workspace' }).click();
     await expect(firstPage.getByText('Fictional sample data', { exact: false })).toBeVisible();
     await firstPage.getByRole('button', { name: 'Task', exact: true }).click();
+    if (!(await firstPage.locator('#record-editor').evaluate((x: HTMLDialogElement) => x.open)))
+      await firstPage.getByRole('button', { name: /^New / }).click();
     await firstPage.getByPlaceholder('Enter a title').fill('Private browser demo task');
     await firstPage.getByRole('button', { name: 'Add record' }).click();
     await expect(firstPage.getByText('Private browser demo task')).toBeVisible();
@@ -358,6 +374,8 @@ test('expired access token refreshes before a record write', async ({ page }) =>
     .poll(() => page.evaluate(() => sessionStorage.getItem('ops-token')))
     .not.toBe('invalid-token');
   await page.getByRole('button', { name: 'Task', exact: true }).click();
+  if (!(await page.locator('#record-editor').evaluate((x: HTMLDialogElement) => x.open)))
+    await page.getByRole('button', { name: /^New / }).click();
   await page.getByPlaceholder('Enter a title').fill('Refreshed session task');
   await page.getByRole('button', { name: 'Add record' }).click();
   await expect(page.getByText('Refreshed session task')).toBeVisible();
